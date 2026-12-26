@@ -17,7 +17,7 @@ interface ReportCardProps {
   onPress: () => void;
 }
 
-export function ReportCard({
+export const ReportCard = React.memo(function ReportCard({
   report,
   distanceKm,
   isSaved = false,
@@ -99,6 +99,8 @@ export function ReportCard({
         {coverImage ? (
           <Image
             source={{ uri: coverImage }}
+            resizeMode="cover"
+            fadeDuration={150}
             accessibilityRole="image"
             accessibilityLabel={`Photo of ${report.title}`}
             style={styles.thumb}
@@ -144,7 +146,7 @@ export function ReportCard({
       </View>
     </Card>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

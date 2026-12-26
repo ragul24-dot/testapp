@@ -8,6 +8,7 @@ export type { CardVariant } from './Card';
 export { CategoryFilterChips } from './CategoryFilterChips';
 export type { CategoryFilter } from './CategoryFilterChips';
 export { EmptyState } from './EmptyState';
+export { ErrorBoundary } from './ErrorBoundary';
 export { FeedFilterModal } from './FeedFilterModal';
 export { FilterChips } from './FilterChips';
 export type { FeedFilter } from './FilterChips';

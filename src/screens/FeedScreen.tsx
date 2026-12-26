@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -656,6 +657,10 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
             ListFooterComponent={feedFooter}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={5}
+            maxToRenderPerBatch={5}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
             onEndReached={handleLoadMore}
             onEndReachedThreshold={0.3}
             refreshControl={
