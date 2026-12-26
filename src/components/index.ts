@@ -15,6 +15,7 @@ export { ImageUploadSection } from './ImageUploadSection';
 export { FeedSkeleton, LoadingState, SkeletonCard } from './LoadingState';
 export { LocationPickerSection } from './LocationPickerSection';
 export { PhotoGallery } from './PhotoGallery';
+export { RecentSearchesBar } from './RecentSearchesBar';
 export { ReportCard } from './ReportCard';
 export { RetryState } from './RetryState';
 export { SafetyBanner } from './SafetyBanner';

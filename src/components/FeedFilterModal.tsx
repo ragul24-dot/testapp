@@ -10,10 +10,19 @@ import {
 import {
   DateRangeFilter,
   DistanceFilter,
+  SORT_OPTION_LABELS,
+  SortOption,
 } from '../features/reports/feedFilters';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 import { AppIcon } from './AppIcon';
 import { Button } from './Button';
+
+const SORT_OPTIONS: SortOption[] = [
+  'newest',
+  'nearest',
+  'reward_first',
+  'oldest',
+];
 
 const DATE_OPTIONS: { id: DateRangeFilter; label: string }[] = [
   { id: 'all', label: 'Anytime' },
@@ -31,12 +40,14 @@ const DISTANCE_OPTIONS: { id: DistanceFilter; label: string }[] = [
 
 interface FeedFilterModalProps {
   visible: boolean;
+  sortBy: SortOption;
   dateRange: DateRangeFilter;
   distanceKm: DistanceFilter;
   neighbourhood: string;
   neighbourhoodOptions: string[];
   onClose: () => void;
   onApply: (next: {
+    sortBy: SortOption;
     dateRange: DateRangeFilter;
     distanceKm: DistanceFilter;
     neighbourhood: string;
@@ -45,6 +56,7 @@ interface FeedFilterModalProps {
 
 export function FeedFilterModal({
   visible,
+  sortBy,
   dateRange,
   distanceKm,
   neighbourhood,
@@ -52,6 +64,7 @@ export function FeedFilterModal({
   onClose,
   onApply,
 }: FeedFilterModalProps) {
+  const [draftSort, setDraftSort] = useState<SortOption>(sortBy);
   const [draftDate, setDraftDate] = useState<DateRangeFilter>(dateRange);
   const [draftDistance, setDraftDistance] =
     useState<DistanceFilter>(distanceKm);
@@ -59,13 +72,15 @@ export function FeedFilterModal({
 
   useEffect(() => {
     if (visible) {
+      setDraftSort(sortBy);
       setDraftDate(dateRange);
       setDraftDistance(distanceKm);
       setDraftNeighbourhood(neighbourhood);
     }
-  }, [visible, dateRange, distanceKm, neighbourhood]);
+  }, [visible, sortBy, dateRange, distanceKm, neighbourhood]);
 
   const handleReset = () => {
+    setDraftSort('newest');
     setDraftDate('all');
     setDraftDistance('all');
     setDraftNeighbourhood('all');
@@ -73,6 +88,7 @@ export function FeedFilterModal({
 
   const handleApply = () => {
     onApply({
+      sortBy: draftSort,
       dateRange: draftDate,
       distanceKm: draftDistance,
       neighbourhood: draftNeighbourhood,
@@ -91,7 +107,7 @@ export function FeedFilterModal({
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={[typography.sectionTitle, styles.title]}>
-              Filter Nearby Reports
+              Sort & Filter Reports
             </Text>
             <Pressable
               onPress={onClose}
@@ -107,6 +123,36 @@ export function FeedFilterModal({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.body}
           >
+            <View style={styles.group}>
+              <Text style={[typography.label, styles.groupTitle]}>Sort By</Text>
+              <View style={styles.chipsWrap}>
+                {SORT_OPTIONS.map((option) => {
+                  const active = draftSort === option;
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => setDraftSort(option)}
+                      style={[
+                        styles.chip,
+                        active ? styles.chipActive : styles.chipInactive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          typography.label,
+                          active
+                            ? styles.chipTextActive
+                            : styles.chipTextInactive,
+                        ]}
+                      >
+                        {SORT_OPTION_LABELS[option]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
             <View style={styles.group}>
               <Text style={[typography.label, styles.groupTitle]}>Date</Text>
               <View style={styles.chipsWrap}>
@@ -224,7 +270,11 @@ export function FeedFilterModal({
 
           <View style={styles.footer}>
             <View style={styles.resetCol}>
-              <Button label="Reset" variant="outline" onPress={handleReset} />
+              <Button
+                label="Clear All"
+                variant="outline"
+                onPress={handleReset}
+              />
             </View>
             <View style={styles.applyCol}>
               <Button label="Apply Filters" onPress={handleApply} />
@@ -247,7 +297,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     padding: spacing.lg,
-    maxHeight: '82%',
+    maxHeight: '85%',
     gap: spacing.md,
   },
   header: {

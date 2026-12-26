@@ -8,6 +8,7 @@ export type AuthStackParamList = {
 
 export type MainTabParamList = {
   Feed: undefined;
+  Search: undefined;
   CreateReport: { initialType?: ReportType } | undefined;
   Profile: undefined;
 };

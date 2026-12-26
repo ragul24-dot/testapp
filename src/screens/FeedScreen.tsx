@@ -25,6 +25,7 @@ import {
   FeedFilterModal,
   FeedSkeleton,
   FilterChips,
+  RecentSearchesBar,
   ReportCard,
   RetryState,
   ScreenContainer,
@@ -36,7 +37,15 @@ import {
   filterAndMeasureReports,
   getReferenceCoordsForNeighbourhood,
   NEIGHBOURHOOD_REFERENCE_COORDS,
+  SORT_OPTION_LABELS,
+  SortOption,
 } from '../features/reports/feedFilters';
+import {
+  addRecentSearch,
+  clearRecentSearches,
+  loadRecentSearches,
+  removeRecentSearch,
+} from '../features/reports/recentSearchesStorage';
 import { useReports } from '../features/reports/ReportsContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
@@ -65,7 +74,9 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
   const [dateRange, setDateRange] = useState<DateRangeFilter>('all');
   const [distanceKm, setDistanceKm] = useState<DistanceFilter>('all');
   const [neighbourhoodFilter, setNeighbourhoodFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [searchQuery, setSearchQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -98,6 +109,19 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
     [reports]
   );
 
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const history = await loadRecentSearches(user?.id);
+      if (mounted) {
+        setRecentSearches(history);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
+
   const filteredReports = useMemo(
     () =>
       filterAndMeasureReports(
@@ -108,6 +132,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
           dateRange,
           distanceKm,
           neighbourhood: neighbourhoodFilter,
+          sortBy,
           searchQuery,
         },
         userCoords
@@ -119,6 +144,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
       dateRange,
       distanceKm,
       neighbourhoodFilter,
+      sortBy,
       searchQuery,
       userCoords,
     ]
@@ -133,6 +159,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
     dateRange,
     distanceKm,
     neighbourhoodFilter,
+    sortBy,
     searchQuery,
   ]);
 
@@ -167,13 +194,23 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
     setDateRange('all');
     setDistanceKm('all');
     setNeighbourhoodFilter('all');
+    setSortBy('newest');
     setSearchQuery('');
   };
+
+  const commitRecentSearch = useCallback(
+    async (term: string) => {
+      const next = await addRecentSearch(term, user?.id);
+      setRecentSearches(next);
+    },
+    [user?.id]
+  );
 
   const advancedFilterCount =
     (dateRange !== 'all' ? 1 : 0) +
     (distanceKm !== 'all' ? 1 : 0) +
-    (neighbourhoodFilter !== 'all' ? 1 : 0);
+    (neighbourhoodFilter !== 'all' ? 1 : 0) +
+    (sortBy !== 'newest' ? 1 : 0);
 
   const hasActiveFilters =
     statusFilter !== 'all' ||
@@ -296,7 +333,10 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search items, streets, or landmarks..."
+            onSubmitEditing={() => {
+              void commitRecentSearch(searchQuery);
+            }}
+            placeholder="Search item, category, location, or date..."
             placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             returnKeyType="search"
@@ -346,6 +386,24 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
         </Pressable>
       </View>
 
+      <RecentSearchesBar
+        searches={recentSearches}
+        onSelect={(term) => {
+          setSearchQuery(term);
+          void commitRecentSearch(term);
+        }}
+        onRemove={(term) => {
+          void (async () => {
+            setRecentSearches(await removeRecentSearch(term, user?.id));
+          })();
+        }}
+        onClearAll={() => {
+          void (async () => {
+            setRecentSearches(await clearRecentSearches(user?.id));
+          })();
+        }}
+      />
+
       <View style={styles.filtersSection}>
         <FilterChips selected={statusFilter} onSelect={setStatusFilter} />
         <View style={styles.categoryFilterRow}>
@@ -361,6 +419,16 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.activeTagsRow}
           >
+            {sortBy !== 'newest' ? (
+              <Pressable
+                onPress={() => setSortBy('newest')}
+                style={styles.activeTag}
+              >
+                <Text style={[typography.caption, styles.activeTagText]}>
+                  Sort: {SORT_OPTION_LABELS[sortBy]} ×
+                </Text>
+              </Pressable>
+            ) : null}
             {dateRange !== 'all' ? (
               <Pressable
                 onPress={() => setDateRange('all')}
@@ -532,12 +600,14 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
 
       <FeedFilterModal
         visible={isFilterModalOpen}
+        sortBy={sortBy}
         dateRange={dateRange}
         distanceKm={distanceKm}
         neighbourhood={neighbourhoodFilter}
         neighbourhoodOptions={neighbourhoodOptions}
         onClose={() => setIsFilterModalOpen(false)}
         onApply={(next) => {
+          setSortBy(next.sortBy);
           setDateRange(next.dateRange);
           setDistanceKm(next.distanceKm);
           setNeighbourhoodFilter(next.neighbourhood);

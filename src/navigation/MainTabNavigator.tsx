@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CreateReportScreen } from '../screens/CreateReportScreen';
 import { FeedScreen } from '../screens/FeedScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { SearchScreen } from '../screens/SearchScreen';
 import { colors } from '../theme';
 import { MainTabParamList } from './types';
 
@@ -26,6 +27,7 @@ export function MainTabNavigator() {
             keyof typeof Ionicons.glyphMap
           > = {
             Feed: focused ? 'home' : 'home-outline',
+            Search: focused ? 'search' : 'search-outline',
             CreateReport: focused ? 'add-circle' : 'add-circle-outline',
             Profile: focused ? 'people' : 'people-outline',
           };
@@ -37,6 +39,11 @@ export function MainTabNavigator() {
         name="Feed"
         component={FeedScreen}
         options={{ title: 'Home' }}
+      />
+      <Tab.Screen
+        name="Search"
+        component={SearchScreen}
+        options={{ title: 'Search' }}
       />
       <Tab.Screen
         name="CreateReport"

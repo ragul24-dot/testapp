@@ -1,9 +1,19 @@
+import { getCategoryMeta } from '../../constants/categories';
+import { getLocalIsoDate } from './reportValidation';
 import { ApproxCoordinates, LostFoundReport, ReportCategory } from './types';
 
 export type FeedStatusFilter = 'all' | 'lost' | 'found' | 'resolved';
 export type CategoryFilter = 'all' | ReportCategory;
 export type DateRangeFilter = 'all' | 'today' | '7d' | '30d';
 export type DistanceFilter = 'all' | '1' | '3' | '5';
+export type SortOption = 'newest' | 'oldest' | 'nearest' | 'reward_first';
+
+export const SORT_OPTION_LABELS: Record<SortOption, string> = {
+  newest: 'Newest first',
+  oldest: 'Oldest first',
+  nearest: 'Nearest first',
+  reward_first: 'Reward first',
+};
 
 export interface FeedFilterCriteria {
   status: FeedStatusFilter;
@@ -11,6 +21,7 @@ export interface FeedFilterCriteria {
   dateRange: DateRangeFilter;
   distanceKm: DistanceFilter;
   neighbourhood: string; // 'all' or neighbourhood name
+  sortBy: SortOption;
   searchQuery: string;
 }
 
@@ -107,6 +118,48 @@ function matchesDateRange(
   return referenceMs >= cutoff;
 }
 
+function buildSearchableText(report: LostFoundReport): string {
+  const categoryMeta = getCategoryMeta(report.category);
+  const todayIso = getLocalIsoDate(0);
+  const yesterdayIso = getLocalIsoDate(-1);
+
+  const dateAliases: string[] = [report.dateOccurred];
+  if (report.dateOccurred === todayIso) {
+    dateAliases.push('today');
+  } else if (report.dateOccurred === yesterdayIso) {
+    dateAliases.push('yesterday');
+  }
+
+  if (report.dateOccurred) {
+    const parsed = new Date(`${report.dateOccurred}T12:00:00`);
+    if (!Number.isNaN(parsed.getTime())) {
+      dateAliases.push(
+        parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      );
+      dateAliases.push(
+        parsed.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
+      );
+    }
+  }
+
+  return [
+    report.title,
+    report.type,
+    report.status,
+    report.category,
+    categoryMeta.label,
+    report.description,
+    report.neighbourhood,
+    report.locationHint,
+    report.timeOfDay ?? '',
+    report.rewardAmount ?? '',
+    report.pickupInstructions ?? '',
+    ...dateAliases,
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
 export interface ReportWithDistance {
   report: LostFoundReport;
   distanceKm?: number;
@@ -117,7 +170,11 @@ export function filterAndMeasureReports(
   criteria: FeedFilterCriteria,
   userCoords: ApproxCoordinates
 ): ReportWithDistance[] {
-  const query = criteria.searchQuery.trim().toLowerCase();
+  const tokens = criteria.searchQuery
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
   const maxDistance =
     criteria.distanceKm === 'all' ? undefined : Number(criteria.distanceKm);
 
@@ -166,23 +223,55 @@ export function filterAndMeasureReports(
       continue;
     }
 
-    if (query) {
-      const hay = [
-        report.title,
-        report.description,
-        report.neighbourhood,
-        report.locationHint,
-      ]
-        .join(' ')
-        .toLowerCase();
-
-      if (!hay.includes(query)) {
+    if (tokens.length > 0) {
+      const searchable = buildSearchableText(report);
+      const allMatched = tokens.every((token) => searchable.includes(token));
+      if (!allMatched) {
         continue;
       }
     }
 
     results.push({ report, distanceKm });
   }
+
+  results.sort((a, b) => {
+    switch (criteria.sortBy) {
+      case 'oldest':
+        return (
+          new Date(a.report.reportedAt).getTime() -
+          new Date(b.report.reportedAt).getTime()
+        );
+      case 'nearest': {
+        const distA = a.distanceKm ?? Number.MAX_SAFE_INTEGER;
+        const distB = b.distanceKm ?? Number.MAX_SAFE_INTEGER;
+        if (distA !== distB) {
+          return distA - distB;
+        }
+        return (
+          new Date(b.report.reportedAt).getTime() -
+          new Date(a.report.reportedAt).getTime()
+        );
+      }
+      case 'reward_first': {
+        const rewardDiff =
+          Number(Boolean(b.report.rewardOffered)) -
+          Number(Boolean(a.report.rewardOffered));
+        if (rewardDiff !== 0) {
+          return rewardDiff;
+        }
+        return (
+          new Date(b.report.reportedAt).getTime() -
+          new Date(a.report.reportedAt).getTime()
+        );
+      }
+      case 'newest':
+      default:
+        return (
+          new Date(b.report.reportedAt).getTime() -
+          new Date(a.report.reportedAt).getTime()
+        );
+    }
+  });
 
   return results;
 }
