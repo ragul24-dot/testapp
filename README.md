@@ -26,6 +26,10 @@ Mobile-first neighbourhood lost and found reporting application built with React
     └── utils/               # Pure helper utilities
 ```
 
+## Architecture Documentation
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete technical architecture covering screens, navigation flow, reusable components, data models, state management, API structure, authentication strategy, validation rules, and scalability plan.
+
 ## Getting Started
 
 ```bash
