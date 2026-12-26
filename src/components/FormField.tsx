@@ -16,6 +16,7 @@ interface FormFieldProps extends Omit<TextInputProps, 'style'> {
   helperText?: string;
   errorText?: string;
   leftIcon?: AppIconName;
+  rightAccessory?: React.ReactNode;
   maxLength?: number;
   showCharCount?: boolean;
   containerStyle?: ViewStyle;
@@ -27,6 +28,7 @@ export function FormField({
   helperText,
   errorText,
   leftIcon,
+  rightAccessory,
   maxLength,
   showCharCount = false,
   multiline = false,
@@ -96,6 +98,10 @@ export function FormField({
           style={[styles.input, multiline && styles.multilineInput]}
           {...inputProps}
         />
+
+        {rightAccessory ? (
+          <View style={styles.iconSlot}>{rightAccessory}</View>
+        ) : null}
       </View>
 
       {hasError ? (

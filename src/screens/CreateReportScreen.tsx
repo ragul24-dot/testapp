@@ -17,6 +17,7 @@ import {
   ScreenContainer,
 } from '../components';
 import { REPORT_CATEGORIES } from '../constants/categories';
+import { useAuth } from '../features/auth/AuthContext';
 import { useReports } from '../features/reports/ReportsContext';
 import { ReportCategory, ReportType } from '../features/reports/types';
 import { MainTabParamList } from '../navigation/types';
@@ -34,15 +35,18 @@ interface FormErrors {
 }
 
 export function CreateReportScreen({ navigation }: CreateReportScreenProps) {
+  const { user } = useAuth();
   const { addReport } = useReports();
 
   const [type, setType] = useState<ReportType>('lost');
   const [category, setCategory] = useState<ReportCategory>('keys');
   const [title, setTitle] = useState('');
-  const [neighbourhood, setNeighbourhood] = useState('');
+  const [neighbourhood, setNeighbourhood] = useState(
+    user?.neighbourhood ?? ''
+  );
   const [locationHint, setLocationHint] = useState('');
   const [description, setDescription] = useState('');
-  const [reporterName, setReporterName] = useState('');
+  const [reporterName, setReporterName] = useState(user?.fullName ?? '');
   const [contactHint, setContactHint] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -79,10 +83,10 @@ export function CreateReportScreen({ navigation }: CreateReportScreenProps) {
     });
 
     setTitle('');
-    setNeighbourhood('');
+    setNeighbourhood(user?.neighbourhood ?? '');
     setLocationHint('');
     setDescription('');
-    setReporterName('');
+    setReporterName(user?.fullName ?? '');
     setContactHint('');
     setErrors({});
 

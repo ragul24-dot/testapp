@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -10,6 +10,7 @@ import {
   SafetyBanner,
   ScreenContainer,
 } from '../components';
+import { useAuth } from '../features/auth/AuthContext';
 import { useReports } from '../features/reports/ReportsContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, typography } from '../theme';
@@ -20,6 +21,7 @@ type ProfileScreenProps = CompositeScreenProps<
 >;
 
 export function ProfileScreen({ navigation }: ProfileScreenProps) {
+  const { user, logout, isAuthenticating } = useAuth();
   const { reports } = useReports();
 
   const totalCount = reports.length;
@@ -32,17 +34,26 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
 
   return (
     <ScreenContainer>
-      <View style={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Card variant="elevated" style={styles.profileCard}>
           <View style={styles.avatar}>
             <AppIcon name="compass-outline" size="xl" color={colors.primary} />
           </View>
           <Text style={[typography.sectionTitle, styles.name]}>
-            Oakwood Neighbourhood
+            {user?.fullName ?? 'Neighbour'}
           </Text>
-          <Text style={[typography.body, styles.zoneSubtitle]}>
-            Findora Community Lost & Found Network
+          <Text style={[typography.body, styles.email]}>
+            {user?.email ?? ''}
           </Text>
+          <View style={styles.zonePill}>
+            <AppIcon name="location-outline" size="xs" color={colors.primaryDark} />
+            <Text style={[typography.caption, styles.zoneText]}>
+              {user?.neighbourhood ?? 'Oakwood Neighbourhood'}
+            </Text>
+          </View>
         </Card>
 
         <View style={styles.statsRow}>
@@ -73,8 +84,8 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
         </View>
 
         <SafetyBanner
-          title="Trusted Local Network"
-          description="Every report prioritizes neighbour safety, approximate locations, and clear status updates."
+          title="Secure Session Active"
+          description="Your Findora session is encrypted on-device. Log out anytime when switching devices."
           tone="trust"
         />
 
@@ -84,7 +95,17 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
           variant="outline"
           onPress={() => navigation.navigate('DesignSystem')}
         />
-      </View>
+
+        <Button
+          label="Log Out"
+          leftIcon="log-out-outline"
+          variant="danger"
+          loading={isAuthenticating}
+          onPress={() => {
+            void logout();
+          }}
+        />
+      </ScrollView>
     </ScreenContainer>
   );
 }
@@ -93,6 +114,7 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     gap: spacing.lg,
+    paddingBottom: spacing.xxl,
   },
   profileCard: {
     padding: spacing.xl,
@@ -111,9 +133,25 @@ const styles = StyleSheet.create({
   name: {
     color: colors.textPrimary,
   },
-  zoneSubtitle: {
+  email: {
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  zonePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  zoneText: {
+    color: colors.primaryDark,
+    fontWeight: '600',
   },
   statsRow: {
     flexDirection: 'row',

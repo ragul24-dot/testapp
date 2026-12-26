@@ -1,0 +1,210 @@
+import * as Crypto from 'expo-crypto';
+import {
+  deleteSecureItem,
+  getSecureItem,
+  setSecureItem,
+} from './secureStorage';
+import {
+  AuthSession,
+  AuthUser,
+  LoginInput,
+  SignUpInput,
+  StoredAccountRecord,
+} from './types';
+
+const SESSION_KEY = 'findora_auth_session_v1';
+const ACCOUNTS_KEY = 'findora_auth_accounts_v1';
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export class AuthServiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AuthServiceError';
+  }
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function generateToken(prefix: string): Promise<string> {
+  const bytes = await Crypto.getRandomBytesAsync(24);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(
+    ''
+  );
+  return `${prefix}_${hex}`;
+}
+
+async function hashPassword(password: string, salt: string): Promise<string> {
+  return Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    `${salt}:${password}`
+  );
+}
+
+async function readAccounts(): Promise<StoredAccountRecord[]> {
+  const raw = await getSecureItem(ACCOUNTS_KEY);
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw) as StoredAccountRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeAccounts(accounts: StoredAccountRecord[]): Promise<void> {
+  await setSecureItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+async function createSession(userId: string): Promise<AuthSession> {
+  const [accessToken, refreshToken] = await Promise.all([
+    generateToken('fin_acc'),
+    generateToken('fin_ref'),
+  ]);
+
+  const session: AuthSession = {
+    accessToken,
+    refreshToken,
+    userId,
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
+  };
+
+  await setSecureItem(SESSION_KEY, JSON.stringify(session));
+  return session;
+}
+
+export const authService = {
+  async signUp(
+    input: SignUpInput
+  ): Promise<{ user: AuthUser; session: AuthSession }> {
+    await delay(450);
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const accounts = await readAccounts();
+
+    const duplicate = accounts.find(
+      (record) => record.user.email.toLowerCase() === normalizedEmail
+    );
+    if (duplicate) {
+      throw new AuthServiceError(
+        'An account with this email already exists. Please log in instead.'
+      );
+    }
+
+    const saltBytes = await Crypto.getRandomBytesAsync(16);
+    const salt = Array.from(saltBytes, (b) =>
+      b.toString(16).padStart(2, '0')
+    ).join('');
+    const passwordHash = await hashPassword(input.password, salt);
+
+    const user: AuthUser = {
+      id: `usr_${Date.now()}`,
+      fullName: input.fullName.trim(),
+      email: normalizedEmail,
+      neighbourhood: input.neighbourhood.trim(),
+      hasCompletedOnboarding: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    accounts.push({ user, salt, passwordHash });
+    await writeAccounts(accounts);
+
+    const session = await createSession(user.id);
+    return { user, session };
+  },
+
+  async login(
+    input: LoginInput
+  ): Promise<{ user: AuthUser; session: AuthSession }> {
+    await delay(450);
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const accounts = await readAccounts();
+
+    const account = accounts.find(
+      (record) => record.user.email.toLowerCase() === normalizedEmail
+    );
+    if (!account) {
+      throw new AuthServiceError('Invalid email or password.');
+    }
+
+    const candidateHash = await hashPassword(input.password, account.salt);
+    if (candidateHash !== account.passwordHash) {
+      throw new AuthServiceError('Invalid email or password.');
+    }
+
+    const session = await createSession(account.user.id);
+    return { user: account.user, session };
+  },
+
+  async restoreSession(): Promise<{
+    user: AuthUser;
+    session: AuthSession;
+  } | null> {
+    const rawSession = await getSecureItem(SESSION_KEY);
+    if (!rawSession) {
+      return null;
+    }
+
+    let session: AuthSession;
+    try {
+      session = JSON.parse(rawSession) as AuthSession;
+    } catch {
+      await deleteSecureItem(SESSION_KEY);
+      return null;
+    }
+
+    const expiresAtMs = new Date(session.expiresAt).getTime();
+    if (!session.accessToken || Number.isNaN(expiresAtMs) || expiresAtMs <= Date.now()) {
+      await deleteSecureItem(SESSION_KEY);
+      return null;
+    }
+
+    const accounts = await readAccounts();
+    const match = accounts.find((record) => record.user.id === session.userId);
+    if (!match) {
+      await deleteSecureItem(SESSION_KEY);
+      return null;
+    }
+
+    return { user: match.user, session };
+  },
+
+  async completeOnboarding(
+    userId: string,
+    neighbourhood?: string
+  ): Promise<AuthUser> {
+    await delay(250);
+
+    const accounts = await readAccounts();
+    const index = accounts.findIndex((record) => record.user.id === userId);
+    if (index === -1) {
+      throw new AuthServiceError('Unable to locate user profile.');
+    }
+
+    const updatedUser: AuthUser = {
+      ...accounts[index].user,
+      neighbourhood:
+        neighbourhood && neighbourhood.trim().length >= 2
+          ? neighbourhood.trim()
+          : accounts[index].user.neighbourhood,
+      hasCompletedOnboarding: true,
+    };
+
+    accounts[index] = {
+      ...accounts[index],
+      user: updatedUser,
+    };
+    await writeAccounts(accounts);
+
+    return updatedUser;
+  },
+
+  async logout(): Promise<void> {
+    await delay(200);
+    await deleteSecureItem(SESSION_KEY);
+  },
+};

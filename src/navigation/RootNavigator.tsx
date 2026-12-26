@@ -1,16 +1,53 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { LoadingState, ScreenContainer } from '../components';
+import { useAuth } from '../features/auth/AuthContext';
 import { DesignSystemScreen } from '../screens/DesignSystemScreen';
+import { LoginScreen } from '../screens/LoginScreen';
+import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { ReportDetailScreen } from '../screens/ReportDetailScreen';
+import { SignUpScreen } from '../screens/SignUpScreen';
 import { colors } from '../theme';
 import { MainTabNavigator } from './MainTabNavigator';
-import { RootStackParamList } from './types';
+import { AuthStackParamList, RootStackParamList } from './types';
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const AppStack = createNativeStackNavigator<RootStackParamList>();
+
+function AuthNavigator() {
+  return (
+    <AuthStack.Navigator
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <AuthStack.Screen name="Login" component={LoginScreen} />
+      <AuthStack.Screen name="SignUp" component={SignUpScreen} />
+    </AuthStack.Navigator>
+  );
+}
 
 export function RootNavigator() {
+  const { user, isInitializing } = useAuth();
+
+  if (isInitializing) {
+    return (
+      <ScreenContainer>
+        <LoadingState message="Restoring your secure Findora session..." />
+      </ScreenContainer>
+    );
+  }
+
+  if (!user) {
+    return <AuthNavigator />;
+  }
+
+  if (!user.hasCompletedOnboarding) {
+    return <OnboardingScreen />;
+  }
+
   return (
-    <Stack.Navigator
+    <AppStack.Navigator
       screenOptions={{
         headerTintColor: colors.primary,
         headerStyle: { backgroundColor: colors.surface },
@@ -18,21 +55,21 @@ export function RootNavigator() {
         headerShadowVisible: false,
       }}
     >
-      <Stack.Screen
+      <AppStack.Screen
         name="MainTabs"
         component={MainTabNavigator}
         options={{ headerShown: false }}
       />
-      <Stack.Screen
+      <AppStack.Screen
         name="ReportDetail"
         component={ReportDetailScreen}
         options={{ title: 'Report Details' }}
       />
-      <Stack.Screen
+      <AppStack.Screen
         name="DesignSystem"
         component={DesignSystemScreen}
         options={{ title: 'Findora Design System' }}
       />
-    </Stack.Navigator>
+    </AppStack.Navigator>
   );
 }
