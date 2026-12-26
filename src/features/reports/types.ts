@@ -87,3 +87,18 @@ export interface CreateReportInput {
 export interface ReportDraft extends CreateReportInput {
   savedAt: string;
 }
+
+export interface ReportTip {
+  id: string;
+  reportId: string;
+  senderName: string;
+  message: string;
+  createdAt: string;
+}
+
+export type AbuseReason =
+  | 'spam'
+  | 'sensitive_info'
+  | 'unsafe_content'
+  | 'already_resolved';
+

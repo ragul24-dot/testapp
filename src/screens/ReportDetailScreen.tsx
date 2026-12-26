@@ -1,20 +1,36 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   AppIcon,
   Button,
   Card,
   EmptyState,
+  FormField,
   PhotoGallery,
   SafetyBanner,
   StatusBadge,
 } from '../components';
 import { getCategoryMeta } from '../constants/categories';
+import { useAuth } from '../features/auth/AuthContext';
+import { detectSensitiveInfo } from '../features/reports/reportValidation';
 import { useReports } from '../features/reports/ReportsContext';
-import { SafeStorageStatus } from '../features/reports/types';
+import {
+  AbuseReason,
+  ContactPreference,
+  SafeStorageStatus,
+} from '../features/reports/types';
 import { RootStackParamList } from '../navigation/types';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, radius, spacing, touchTarget, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
 
 type ReportDetailScreenProps = NativeStackScreenProps<
@@ -29,13 +45,56 @@ const STORAGE_LABELS: Record<SafeStorageStatus, string> = {
   police_station: 'Handed to local police station',
 };
 
+const CONTACT_LABELS: Record<ContactPreference, string> = {
+  in_app_message: 'In-App Findora Message',
+  phone_masked: 'Phone / Text Note',
+  community_desk: 'Community Desk',
+};
+
+const ABUSE_REASONS: { id: AbuseReason; label: string }[] = [
+  { id: 'spam', label: 'Spam, scam, or commercial post' },
+  { id: 'sensitive_info', label: 'Exposes sensitive personal information' },
+  { id: 'unsafe_content', label: 'Inappropriate or unsafe content' },
+  { id: 'already_resolved', label: 'Duplicate or already resolved' },
+];
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 0 || !parts[0]) {
+    return 'FN';
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export function ReportDetailScreen({
   route,
   navigation,
 }: ReportDetailScreenProps) {
   const { reportId } = route.params;
-  const { getReportById, toggleResolveReport } = useReports();
+  const { user } = useAuth();
+  const {
+    getReportById,
+    toggleResolveReport,
+    toggleSaveReport,
+    isReportSaved,
+    tipsByReportId,
+    addReportTip,
+    flaggedReportIds,
+    flagReport,
+  } = useReports();
+
   const report = getReportById(reportId);
+
+  const [isTipModalOpen, setIsTipModalOpen] = useState(false);
+  const [tipMessage, setTipMessage] = useState('');
+  const [tipError, setTipError] = useState<string | undefined>();
+
+  const [isAbuseModalOpen, setIsAbuseModalOpen] = useState(false);
+  const [selectedAbuseReason, setSelectedAbuseReason] =
+    useState<AbuseReason>('spam');
 
   if (!report) {
     return (
@@ -53,9 +112,71 @@ export function ReportDetailScreen({
 
   const categoryMeta = getCategoryMeta(report.category);
   const isResolved = report.status === 'resolved';
+  const isSaved = isReportSaved(report.id);
+  const reportTips = tipsByReportId[report.id] ?? [];
+  const flaggedReason = flaggedReportIds[report.id];
+
   const displayReporter = report.privacySettings.showReporterName
     ? report.reporterName
     : 'Verified Neighbour';
+
+  const handleShare = async () => {
+    const typeLabel = report.type === 'lost' ? 'Lost Item' : 'Found Item';
+    const message = [
+      `[Findora · ${typeLabel}] ${report.title}`,
+      `Category: ${categoryMeta.label}`,
+      `Area: ${report.neighbourhood} (${report.locationHint})`,
+      `Date: ${report.dateOccurred}`,
+      '',
+      report.description,
+    ].join('\n');
+
+    try {
+      await Share.share({
+        title: `${typeLabel}: ${report.title}`,
+        message,
+      });
+    } catch {
+      Alert.alert(
+        'Share unavailable',
+        'Could not open the share sheet on this device.'
+      );
+    }
+  };
+
+  const handleSendTip = () => {
+    const trimmed = tipMessage.trim();
+    if (trimmed.length < 8) {
+      setTipError(
+        'Please enter at least 8 characters describing what you saw or found.'
+      );
+      return;
+    }
+
+    const sensitive = detectSensitiveInfo(trimmed);
+    if (sensitive) {
+      setTipError(sensitive);
+      return;
+    }
+
+    addReportTip(report.id, user?.fullName ?? 'Neighbour', trimmed);
+    setTipMessage('');
+    setTipError(undefined);
+    setIsTipModalOpen(false);
+    Alert.alert(
+      'Information Sent',
+      'Your message has been safely attached to this report.'
+    );
+  };
+
+  const handleSubmitAbuse = () => {
+    flagReport(report.id, selectedAbuseReason);
+    setIsAbuseModalOpen(false);
+    Alert.alert(
+      'Report Flagged',
+      'Thank you for helping keep Findora safe. Our community review team will check this post.'
+    );
+  };
 
   return (
     <ScrollView
@@ -63,26 +184,60 @@ export function ReportDetailScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.badgeRow}>
-        <StatusBadge type={report.type} status={report.status} />
+      <View style={styles.topMetaRow}>
+        <View style={styles.badgesGroup}>
+          <StatusBadge type={report.type} status={report.status} />
+          <View style={styles.categoryChip}>
+            <AppIcon
+              name={categoryMeta.iconName}
+              size="xs"
+              color={colors.primaryDark}
+            />
+            <Text style={[typography.caption, styles.categoryText]}>
+              {categoryMeta.label}
+            </Text>
+          </View>
+        </View>
+
         <Text style={[typography.caption, styles.timeText]}>
-          Reported {formatRelativeTime(report.reportedAt)}
+          {formatRelativeTime(report.reportedAt)}
         </Text>
       </View>
 
       <Text style={[typography.screenTitle, styles.title]}>{report.title}</Text>
 
-      {report.imageUris.length > 0 ? (
-        <PhotoGallery uris={report.imageUris} thumbnailSize={140} />
+      {flaggedReason ? (
+        <SafetyBanner
+          title="Flagged for Community Review"
+          description="You reported this post for review. Thank you for helping keep the neighbourhood safe."
+          tone="warning"
+          iconName="flag-outline"
+        />
       ) : null}
 
-      <Card variant="elevated" style={styles.infoCard}>
-        <View style={styles.infoRow}>
-          <AppIcon name={categoryMeta.iconName} size="sm" color={colors.primary} />
-          <Text style={[typography.body, styles.infoText]}>
-            Category: {categoryMeta.label}
-          </Text>
+      {report.imageUris.length > 0 ? (
+        <View style={styles.sectionBlock}>
+          <PhotoGallery uris={report.imageUris} thumbnailSize={140} />
         </View>
+      ) : (
+        <Card variant="subtle" style={styles.noPhotoCard}>
+          <AppIcon name="image-outline" size="md" color={colors.textMuted} />
+          <Text style={[typography.caption, styles.noPhotoText]}>
+            No photos attached · Use description and safe verification questions
+          </Text>
+        </Card>
+      )}
+
+      <View style={styles.sectionBlock}>
+        <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+          Description
+        </Text>
+        <Text style={[typography.body, styles.description]}>
+          {report.description}
+        </Text>
+      </View>
+
+      <Card variant="elevated" style={styles.infoCard}>
         <View style={styles.infoRow}>
           <AppIcon name="calendar-outline" size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
@@ -98,18 +253,6 @@ export function ReportDetailScreen({
             {report.approxCoordinates
               ? ` (~${report.approxCoordinates.radiusMeters}m approximate zone)`
               : ''}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <AppIcon name="person-outline" size="sm" color={colors.primary} />
-          <Text style={[typography.body, styles.infoText]}>
-            Posted by {displayReporter}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <AppIcon name="chatbubble-outline" size="sm" color={colors.primary} />
-          <Text style={[typography.body, styles.infoText]}>
-            {report.contactHint || 'Message via Findora'}
           </Text>
         </View>
         {report.type === 'found' && report.safeStorageStatus ? (
@@ -128,20 +271,11 @@ export function ReportDetailScreen({
           <View style={styles.rewardBanner}>
             <AppIcon name="gift-outline" size="sm" color={colors.warningText} />
             <Text style={[typography.label, styles.rewardText]}>
-              Reward: {report.rewardAmount}
+              Reward Offered: {report.rewardAmount}
             </Text>
           </View>
         ) : null}
       </Card>
-
-      <View style={styles.detailsSection}>
-        <Text style={[typography.sectionTitle, styles.sectionTitle]}>
-          Details
-        </Text>
-        <Text style={[typography.body, styles.description]}>
-          {report.description}
-        </Text>
-      </View>
 
       {report.type === 'found' && report.pickupInstructions ? (
         <Card variant="subtle" style={styles.pickupCard}>
@@ -154,18 +288,248 @@ export function ReportDetailScreen({
         </Card>
       ) : null}
 
+      <Card variant="elevated" style={styles.reporterCard}>
+        <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+          Reporter Profile Summary
+        </Text>
+        <View style={styles.reporterRow}>
+          <View style={styles.avatarCircle}>
+            <Text style={[typography.cardTitle, styles.avatarInitials]}>
+              {getInitials(displayReporter)}
+            </Text>
+          </View>
+          <View style={styles.reporterMeta}>
+            <Text style={[typography.cardTitle, styles.reporterName]}>
+              {displayReporter}
+            </Text>
+            <Text style={[typography.caption, styles.reporterZone]}>
+              Verified {report.neighbourhood} neighbour
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.infoRow}>
+          <AppIcon
+            name="chatbubble-ellipses-outline"
+            size="sm"
+            color={colors.primary}
+          />
+          <Text style={[typography.body, styles.infoText]}>
+            Preferred contact: {CONTACT_LABELS[report.contactPreference]}
+            {report.contactHint ? ` · ${report.contactHint}` : ''}
+          </Text>
+        </View>
+      </Card>
+
       <SafetyBanner
-        title="Safe Meetup Reminder"
-        description="When returning or collecting an item, prefer busy public spots such as parks, libraries, or neighbourhood shops."
+        title="Safe Contact & Meetup"
+        description="Verify one unique item detail first and choose busy, well-lit public places for any handoff."
         tone="info"
       />
 
-      <Button
-        label={isResolved ? 'Reopen Report' : 'Mark as Reunited'}
-        leftIcon={isResolved ? 'refresh-outline' : 'checkmark-circle-outline'}
-        variant={isResolved ? 'outline' : 'primary'}
-        onPress={() => toggleResolveReport(report.id)}
-      />
+      <View style={styles.primaryActions}>
+        <Button
+          label="I May Have Information"
+          leftIcon="chatbubble-ellipses-outline"
+          size="lg"
+          onPress={() => setIsTipModalOpen(true)}
+        />
+
+        <View style={styles.secondaryActionsRow}>
+          <View style={styles.actionHalf}>
+            <Button
+              label={isSaved ? 'Saved' : 'Save Report'}
+              leftIcon={isSaved ? 'bookmark' : 'bookmark-outline'}
+              variant={isSaved ? 'secondary' : 'outline'}
+              onPress={() => toggleSaveReport(report.id)}
+            />
+          </View>
+          <View style={styles.actionHalf}>
+            <Button
+              label="Share"
+              leftIcon="share-social-outline"
+              variant="outline"
+              onPress={() => {
+                void handleShare();
+              }}
+            />
+          </View>
+        </View>
+
+        <Button
+          label={isResolved ? 'Reopen Report' : 'Mark as Reunited'}
+          leftIcon={isResolved ? 'refresh-outline' : 'checkmark-circle-outline'}
+          variant="secondary"
+          onPress={() => toggleResolveReport(report.id)}
+        />
+
+        <Button
+          label={flaggedReason ? 'Abuse Reported' : 'Report Abuse'}
+          leftIcon="flag-outline"
+          variant="ghost"
+          disabled={Boolean(flaggedReason)}
+          onPress={() => setIsAbuseModalOpen(true)}
+        />
+      </View>
+
+      {reportTips.length > 0 ? (
+        <Card variant="outlined" style={styles.tipsCard}>
+          <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+            Submitted Tips ({reportTips.length})
+          </Text>
+          {reportTips.map((tip) => (
+            <View key={tip.id} style={styles.tipItem}>
+              <View style={styles.tipHeader}>
+                <Text style={[typography.label, styles.tipSender]}>
+                  {tip.senderName}
+                </Text>
+                <Text style={[typography.caption, styles.timeText]}>
+                  {formatRelativeTime(tip.createdAt)}
+                </Text>
+              </View>
+              <Text style={[typography.body, styles.description]}>
+                {tip.message}
+              </Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      <Modal
+        visible={isTipModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIsTipModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+                Share Information Safely
+              </Text>
+              <Pressable
+                onPress={() => setIsTipModalOpen(false)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close tip modal"
+              >
+                <AppIcon name="close" size="md" color={colors.textPrimary} />
+              </Pressable>
+            </View>
+
+            <Text style={[typography.body, styles.description]}>
+              Send a sighting note or ownership verification detail without
+              sharing private card, ID, or password details.
+            </Text>
+
+            <FormField
+              label="Your Message"
+              required
+              multiline
+              value={tipMessage}
+              maxLength={300}
+              showCharCount
+              onChangeText={(value) => {
+                setTipMessage(value);
+                if (tipError) setTipError(undefined);
+              }}
+              placeholder="e.g. I saw a matching item near the bakery bench at 9 AM..."
+              errorText={tipError}
+            />
+
+            <View style={styles.modalButtons}>
+              <View style={styles.actionHalf}>
+                <Button
+                  label="Cancel"
+                  variant="outline"
+                  onPress={() => setIsTipModalOpen(false)}
+                />
+              </View>
+              <View style={styles.actionConfirm}>
+                <Button
+                  label="Send Message"
+                  leftIcon="paper-plane-outline"
+                  onPress={handleSendTip}
+                />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={isAbuseModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIsAbuseModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+                Report Abuse or Concern
+              </Text>
+              <Pressable
+                onPress={() => setIsAbuseModalOpen(false)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close report abuse modal"
+              >
+                <AppIcon name="close" size="md" color={colors.textPrimary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.reasonsList}>
+              {ABUSE_REASONS.map((reason) => {
+                const active = selectedAbuseReason === reason.id;
+                return (
+                  <Pressable
+                    key={reason.id}
+                    onPress={() => setSelectedAbuseReason(reason.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    style={[
+                      styles.reasonCard,
+                      active && styles.reasonCardActive,
+                    ]}
+                  >
+                    <AppIcon
+                      name={
+                        active ? 'radio-button-on' : 'radio-button-off-outline'
+                      }
+                      size="sm"
+                      color={active ? colors.errorText : colors.textMuted}
+                    />
+                    <Text style={[typography.body, styles.reasonText]}>
+                      {reason.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.modalButtons}>
+              <View style={styles.actionHalf}>
+                <Button
+                  label="Cancel"
+                  variant="outline"
+                  onPress={() => setIsAbuseModalOpen(false)}
+                />
+              </View>
+              <View style={styles.actionConfirm}>
+                <Button
+                  label="Submit Report"
+                  leftIcon="flag-outline"
+                  variant="danger"
+                  onPress={handleSubmitAbuse}
+                />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -180,16 +544,56 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: spacing.xxl,
   },
-  badgeRow: {
+  topMetaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  badgesGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  categoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  categoryText: {
+    color: colors.primaryDark,
+    fontWeight: '600',
   },
   timeText: {
     color: colors.textMuted,
   },
   title: {
     color: colors.textPrimary,
+  },
+  sectionBlock: {
+    gap: spacing.xs,
+  },
+  noPhotoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  noPhotoText: {
+    color: colors.textMuted,
+    flex: 1,
+  },
+  sectionTitle: {
+    color: colors.textPrimary,
+  },
+  description: {
+    color: colors.textSecondary,
   },
   infoCard: {
     gap: spacing.md,
@@ -217,15 +621,6 @@ const styles = StyleSheet.create({
     color: colors.warningText,
     flex: 1,
   },
-  detailsSection: {
-    gap: spacing.xs,
-  },
-  sectionTitle: {
-    color: colors.textPrimary,
-  },
-  description: {
-    color: colors.textSecondary,
-  },
   pickupCard: {
     gap: spacing.xs,
     backgroundColor: colors.primaryTint,
@@ -233,5 +628,111 @@ const styles = StyleSheet.create({
   },
   pickupTitle: {
     color: colors.primaryDark,
+  },
+  reporterCard: {
+    gap: spacing.md,
+  },
+  reporterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  avatarCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitials: {
+    color: colors.primaryDark,
+  },
+  reporterMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  reporterName: {
+    color: colors.textPrimary,
+  },
+  reporterZone: {
+    color: colors.textMuted,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.borderSubtle,
+  },
+  primaryActions: {
+    gap: spacing.sm,
+  },
+  secondaryActionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  actionHalf: {
+    flex: 1,
+  },
+  actionConfirm: {
+    flex: 1.5,
+  },
+  tipsCard: {
+    gap: spacing.md,
+  },
+  tipItem: {
+    gap: spacing.xs,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+  },
+  tipHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  tipSender: {
+    color: colors.textPrimary,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: touchTarget.min,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  reasonsList: {
+    gap: spacing.sm,
+  },
+  reasonCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+  },
+  reasonCardActive: {
+    borderColor: colors.errorBorder,
+    backgroundColor: colors.errorBg,
+  },
+  reasonText: {
+    color: colors.textPrimary,
+    flex: 1,
   },
 });
