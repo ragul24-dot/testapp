@@ -11,6 +11,7 @@ import {
 } from '../components';
 import { getCategoryMeta } from '../constants/categories';
 import { useAuth } from '../features/auth/AuthContext';
+import { useNotifications } from '../features/notifications/NotificationsContext';
 import { clearReportDraft } from '../features/reports/reportDraftStorage';
 import { useReports } from '../features/reports/ReportsContext';
 import { ContactPreference, SafeStorageStatus } from '../features/reports/types';
@@ -41,7 +42,8 @@ export function ReviewReportScreen({
 }: ReviewReportScreenProps) {
   const { draft } = route.params;
   const { user } = useAuth();
-  const { addReport } = useReports();
+  const { pushNotification } = useNotifications();
+  const { reports, addReport } = useReports();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const categoryMeta = getCategoryMeta(draft.category);
@@ -52,8 +54,33 @@ export function ReviewReportScreen({
   const handleConfirmSubmit = async () => {
     setIsSubmitting(true);
     try {
-      addReport(draft);
+      const created = addReport(draft);
       await clearReportDraft(draft.type, user?.id);
+
+      const oppositeType = draft.type === 'lost' ? 'found' : 'lost';
+      const potentialMatch = reports.find(
+        (existing) =>
+          existing.status === 'open' &&
+          existing.type === oppositeType &&
+          existing.category === draft.category &&
+          existing.neighbourhood.toLowerCase() ===
+            draft.neighbourhood.trim().toLowerCase()
+      );
+      if (potentialMatch) {
+        pushNotification({
+          category: 'report_match',
+          title: `Possible ${oppositeType} match in ${draft.neighbourhood}`,
+          body: `"${potentialMatch.title}" matches your ${draft.category} report.`,
+          reportId: potentialMatch.id,
+        });
+      } else {
+        pushNotification({
+          category: 'status_change',
+          title: 'Report published to Findora',
+          body: `"${created.title}" is now visible to ${created.neighbourhood} neighbours.`,
+          reportId: created.id,
+        });
+      }
       Alert.alert(
         'Report Published',
         'Your neighbourhood report is now live on the Findora feed.',

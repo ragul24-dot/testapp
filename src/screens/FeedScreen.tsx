@@ -31,6 +31,7 @@ import {
   ScreenContainer,
 } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
+import { useNotifications } from '../features/notifications/NotificationsContext';
 import {
   DateRangeFilter,
   DistanceFilter,
@@ -66,6 +67,7 @@ const DATE_LABELS: Record<DateRangeFilter, string> = {
 
 export function FeedScreen({ navigation }: FeedScreenProps) {
   const { user } = useAuth();
+  const { unreadCount: unreadNotificationCount } = useNotifications();
   const { reports, isLoading, feedError, refreshFeed, retryFeed } = useReports();
   const { width } = useWindowDimensions();
 
@@ -249,7 +251,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
         <Pressable
           onPress={() => navigation.navigate('Notifications')}
           accessibilityRole="button"
-          accessibilityLabel="Open neighbourhood notifications"
+          accessibilityLabel={`Open neighbourhood notifications (${unreadNotificationCount} unread)`}
           style={({ pressed }) => [
             styles.notificationButton,
             pressed && styles.notificationPressed,
@@ -260,7 +262,13 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
             size="md"
             color={colors.textPrimary}
           />
-          <View style={styles.unreadDot} />
+          {unreadNotificationCount > 0 ? (
+            <View style={styles.unreadBadge}>
+              <Text style={[typography.caption, styles.unreadBadgeText]}>
+                {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+              </Text>
+            </View>
+          ) : null}
         </Pressable>
       </View>
 
@@ -681,16 +689,24 @@ const styles = StyleSheet.create({
   notificationPressed: {
     backgroundColor: colors.surfaceMuted,
   },
-  unreadDot: {
+  unreadBadge: {
     position: 'absolute',
-    top: 10,
-    right: 11,
-    width: 8,
-    height: 8,
+    top: 2,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
     borderRadius: radius.full,
     backgroundColor: colors.error,
     borderWidth: 1.5,
     borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadBadgeText: {
+    color: colors.textOnPrimary,
+    fontSize: 10,
+    fontWeight: '700',
   },
   quickActionsRow: {
     flexDirection: 'row',

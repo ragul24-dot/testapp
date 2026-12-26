@@ -23,6 +23,7 @@ import {
 import { getCategoryMeta } from '../constants/categories';
 import { useAuth } from '../features/auth/AuthContext';
 import { useMessaging } from '../features/messaging/MessagingContext';
+import { useNotifications } from '../features/notifications/NotificationsContext';
 import { detectSensitiveInfo } from '../features/reports/reportValidation';
 import { useReports } from '../features/reports/ReportsContext';
 import {
@@ -77,6 +78,7 @@ export function ReportDetailScreen({
   const { reportId } = route.params;
   const { user } = useAuth();
   const { openOrCreateConversationForReport } = useMessaging();
+  const { pushNotification } = useNotifications();
   const {
     getReportById,
     toggleResolveReport,
@@ -162,6 +164,12 @@ export function ReportDetailScreen({
     }
 
     addReportTip(report.id, user?.fullName ?? 'Neighbour', trimmed);
+    pushNotification({
+      category: 'community_response',
+      title: `New community tip on "${report.title}"`,
+      body: trimmed,
+      reportId: report.id,
+    });
     setTipMessage('');
     setTipError(undefined);
     setIsTipModalOpen(false);
@@ -374,7 +382,16 @@ export function ReportDetailScreen({
           label={isResolved ? 'Reopen Report' : 'Mark as Reunited'}
           leftIcon={isResolved ? 'refresh-outline' : 'checkmark-circle-outline'}
           variant="secondary"
-          onPress={() => toggleResolveReport(report.id)}
+          onPress={() => {
+            toggleResolveReport(report.id);
+            const nextStatusLabel = isResolved ? 'reopened' : 'marked Reunited';
+            pushNotification({
+              category: isSaved ? 'saved_update' : 'status_change',
+              title: `Report ${nextStatusLabel}`,
+              body: `"${report.title}" in ${report.neighbourhood} was ${nextStatusLabel}.`,
+              reportId: report.id,
+            });
+          }}
         />
 
         <Button

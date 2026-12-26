@@ -7,6 +7,7 @@ import { ChatThreadScreen } from '../screens/ChatThreadScreen';
 import { DesignSystemScreen } from '../screens/DesignSystemScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MyReportsScreen } from '../screens/MyReportsScreen';
+import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { ReportDetailScreen } from '../screens/ReportDetailScreen';
@@ -85,6 +86,11 @@ export function RootNavigator() {
         name="Notifications"
         component={NotificationsScreen}
         options={{ title: 'Notifications' }}
+      />
+      <AppStack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{ title: 'Notification Preferences' }}
       />
       <AppStack.Screen
         name="MyReports"

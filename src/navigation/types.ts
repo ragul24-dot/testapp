@@ -20,6 +20,7 @@ export type RootStackParamList = {
   ReviewReport: { draft: CreateReportInput };
   ChatThread: { conversationId: string };
   Notifications: undefined;
+  NotificationSettings: undefined;
   MyReports: { initialFilter?: 'all' | 'open' | 'resolved' } | undefined;
   SavedReports: undefined;
   AccountSettings: undefined;

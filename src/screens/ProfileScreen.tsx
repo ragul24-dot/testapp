@@ -96,6 +96,12 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
       onPress: () => navigation.navigate('SavedReports'),
     },
     {
+      title: 'Notifications & Alerts',
+      subtitle: 'Message, match, saved & status alert preferences',
+      icon: 'notifications-outline',
+      onPress: () => navigation.navigate('Notifications'),
+    },
+    {
       title: 'Account & Privacy Settings',
       subtitle: 'Display name, neighbourhood, photo & contact consent',
       icon: 'settings-outline',
