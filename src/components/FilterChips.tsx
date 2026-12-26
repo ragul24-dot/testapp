@@ -1,0 +1,84 @@
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { colors, radius, spacing, typography } from '../theme';
+
+export type FeedFilter = 'all' | 'lost' | 'found' | 'resolved';
+
+interface FilterOption {
+  id: FeedFilter;
+  label: string;
+}
+
+const FILTER_OPTIONS: FilterOption[] = [
+  { id: 'all', label: 'All Reports' },
+  { id: 'lost', label: 'Lost' },
+  { id: 'found', label: 'Found' },
+  { id: 'resolved', label: 'Reunited' },
+];
+
+interface FilterChipsProps {
+  selected: FeedFilter;
+  onSelect: (filter: FeedFilter) => void;
+}
+
+export function FilterChips({ selected, onSelect }: FilterChipsProps) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.container}
+    >
+      {FILTER_OPTIONS.map((option) => {
+        const active = option.id === selected;
+        return (
+          <Pressable
+            key={option.id}
+            onPress={() => onSelect(option.id)}
+            style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}
+          >
+            <Text
+              style={[
+                typography.caption,
+                styles.chipText,
+                active ? styles.chipTextActive : styles.chipTextInactive,
+              ]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  chip: {
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
+  chipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipInactive: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+  },
+  chipText: {
+    fontWeight: '600',
+  },
+  chipTextActive: {
+    color: colors.white,
+  },
+  chipTextInactive: {
+    color: colors.textSecondary,
+  },
+});
