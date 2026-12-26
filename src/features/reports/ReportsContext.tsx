@@ -11,6 +11,7 @@ import {
   fuzzCoordinates,
   sanitizePublicLocationHint,
 } from './locationService';
+import { MatchFeedbackEntry } from './matchingEngine';
 import { INITIAL_REPORTS } from './mockReports';
 import {
   AbuseReason,
@@ -22,6 +23,7 @@ import {
 
 const SAVED_REPORTS_KEY = 'findora_saved_reports_v1';
 const SAVED_UPDATES_KEY = 'findora_saved_updates_v1';
+const MATCH_FEEDBACK_KEY = 'findora_match_feedback_v1';
 
 export interface SavedReportStatusUpdate {
   reportId: string;
@@ -49,8 +51,12 @@ interface ReportsContextValue {
   isReportSaved: (id: string) => boolean;
   tipsByReportId: Record<string, ReportTip[]>;
   flaggedReportIds: Record<string, AbuseReason>;
+  matchFeedbackByPairKey: Record<string, MatchFeedbackEntry>;
   addReportTip: (reportId: string, senderName: string, message: string) => void;
   flagReport: (reportId: string, reason: AbuseReason) => void;
+  confirmMatch: (pairKey: string) => void;
+  dismissMatch: (pairKey: string) => void;
+  reportIncorrectMatch: (pairKey: string, reason?: string) => void;
   getReportById: (id: string) => LostFoundReport | undefined;
 }
 
@@ -73,6 +79,9 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
   const [flaggedReportIds, setFlaggedReportIds] = useState<
     Record<string, AbuseReason>
   >({});
+  const [matchFeedbackByPairKey, setMatchFeedbackByPairKey] = useState<
+    Record<string, MatchFeedbackEntry>
+  >({});
   const [isLoading, setIsLoading] = useState(true);
   const [feedError, setFeedError] = useState<string | null>(null);
 
@@ -94,9 +103,10 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     setSavedReportsError(null);
     try {
       await new Promise((resolve) => setTimeout(resolve, 300));
-      const [rawSaved, rawUpdates] = await Promise.all([
+      const [rawSaved, rawUpdates, rawMatchFeedback] = await Promise.all([
         AsyncStorage.getItem(SAVED_REPORTS_KEY),
         AsyncStorage.getItem(SAVED_UPDATES_KEY),
+        AsyncStorage.getItem(MATCH_FEEDBACK_KEY),
       ]);
 
       if (rawSaved) {
@@ -113,6 +123,16 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
         >;
         if (parsedUpdates && typeof parsedUpdates === 'object') {
           setSavedReportUpdates(parsedUpdates);
+        }
+      }
+
+      if (rawMatchFeedback) {
+        const parsedFeedback = JSON.parse(rawMatchFeedback) as Record<
+          string,
+          MatchFeedbackEntry
+        >;
+        if (parsedFeedback && typeof parsedFeedback === 'object') {
+          setMatchFeedbackByPairKey(parsedFeedback);
         }
       }
     } catch {
@@ -211,6 +231,43 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const recordMatchDecision = useCallback(
+    (
+      pairKey: string,
+      decision: MatchFeedbackEntry['decision'],
+      incorrectReason?: string
+    ) => {
+      const entry: MatchFeedbackEntry = {
+        pairKey,
+        decision,
+        incorrectReason,
+        updatedAt: new Date().toISOString(),
+      };
+      setMatchFeedbackByPairKey((prev) => {
+        const next = { ...prev, [pairKey]: entry };
+        void AsyncStorage.setItem(MATCH_FEEDBACK_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    []
+  );
+
+  const confirmMatch = useCallback(
+    (pairKey: string) => recordMatchDecision(pairKey, 'confirmed'),
+    [recordMatchDecision]
+  );
+
+  const dismissMatch = useCallback(
+    (pairKey: string) => recordMatchDecision(pairKey, 'dismissed'),
+    [recordMatchDecision]
+  );
+
+  const reportIncorrectMatch = useCallback(
+    (pairKey: string, reason?: string) =>
+      recordMatchDecision(pairKey, 'incorrect', reason),
+    [recordMatchDecision]
+  );
+
   const value = useMemo<ReportsContextValue>(
     () => ({
       reports,
@@ -259,8 +316,12 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
       isReportSaved: (id: string) => savedReportIds.includes(id),
       tipsByReportId,
       flaggedReportIds,
+      matchFeedbackByPairKey,
       addReportTip,
       flagReport,
+      confirmMatch,
+      dismissMatch,
+      reportIncorrectMatch,
       getReportById: (id: string) => reports.find((report) => report.id === id),
     }),
     [
@@ -278,8 +339,12 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
       acknowledgeSavedUpdate,
       tipsByReportId,
       flaggedReportIds,
+      matchFeedbackByPairKey,
       addReportTip,
       flagReport,
+      confirmMatch,
+      dismissMatch,
+      reportIncorrectMatch,
     ]
   );
 

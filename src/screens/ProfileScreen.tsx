@@ -96,6 +96,12 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
       onPress: () => navigation.navigate('SavedReports'),
     },
     {
+      title: 'Smart Match Suggestions',
+      subtitle: 'Review possible Lost & Found item matches nearby',
+      icon: 'sparkles-outline',
+      onPress: () => navigation.navigate('Matches'),
+    },
+    {
       title: 'Notifications & Alerts',
       subtitle: 'Message, match, saved & status alert preferences',
       icon: 'notifications-outline',

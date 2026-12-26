@@ -14,6 +14,7 @@ export { FormField } from './FormField';
 export { ImageUploadSection } from './ImageUploadSection';
 export { FeedSkeleton, LoadingState, SkeletonCard } from './LoadingState';
 export { LocationPickerSection } from './LocationPickerSection';
+export { MatchSuggestionCard } from './MatchSuggestionCard';
 export { PhotoGallery } from './PhotoGallery';
 export { RecentSearchesBar } from './RecentSearchesBar';
 export { ReportCard } from './ReportCard';

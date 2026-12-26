@@ -6,6 +6,7 @@ import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { ChatThreadScreen } from '../screens/ChatThreadScreen';
 import { DesignSystemScreen } from '../screens/DesignSystemScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { MatchesScreen } from '../screens/MatchesScreen';
 import { MyReportsScreen } from '../screens/MyReportsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
@@ -81,6 +82,11 @@ export function RootNavigator() {
         name="ChatThread"
         component={ChatThreadScreen}
         options={{ title: 'Safe Chat' }}
+      />
+      <AppStack.Screen
+        name="Matches"
+        component={MatchesScreen}
+        options={{ title: 'Smart Match Suggestions' }}
       />
       <AppStack.Screen
         name="Notifications"

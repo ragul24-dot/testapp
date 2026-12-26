@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -16,6 +16,7 @@ import {
   Card,
   EmptyState,
   FormField,
+  MatchSuggestionCard,
   PhotoGallery,
   SafetyBanner,
   StatusBadge,
@@ -24,6 +25,7 @@ import { getCategoryMeta } from '../constants/categories';
 import { useAuth } from '../features/auth/AuthContext';
 import { useMessaging } from '../features/messaging/MessagingContext';
 import { useNotifications } from '../features/notifications/NotificationsContext';
+import { findMatchesForReport } from '../features/reports/matchingEngine';
 import { detectSensitiveInfo } from '../features/reports/reportValidation';
 import { useReports } from '../features/reports/ReportsContext';
 import {
@@ -80,6 +82,7 @@ export function ReportDetailScreen({
   const { openOrCreateConversationForReport } = useMessaging();
   const { pushNotification } = useNotifications();
   const {
+    reports,
     getReportById,
     toggleResolveReport,
     toggleSaveReport,
@@ -89,6 +92,10 @@ export function ReportDetailScreen({
     addReportTip,
     flaggedReportIds,
     flagReport,
+    matchFeedbackByPairKey,
+    confirmMatch,
+    dismissMatch,
+    reportIncorrectMatch,
   } = useReports();
 
   useEffect(() => {
@@ -96,6 +103,16 @@ export function ReportDetailScreen({
   }, [reportId, acknowledgeSavedUpdate]);
 
   const report = getReportById(reportId);
+
+  const reportMatches = useMemo(() => {
+    if (!report || report.status !== 'open') {
+      return [];
+    }
+    return findMatchesForReport(report, reports).filter((item) => {
+      const decision = matchFeedbackByPairKey[item.pairKey]?.decision;
+      return decision !== 'dismissed' && decision !== 'incorrect';
+    });
+  }, [report, reports, matchFeedbackByPairKey]);
 
   const [isTipModalOpen, setIsTipModalOpen] = useState(false);
   const [tipMessage, setTipMessage] = useState('');
@@ -408,6 +425,57 @@ export function ReportDetailScreen({
         />
       </View>
 
+      {reportMatches.length > 0 ? (
+        <View style={styles.sectionBlock}>
+          <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+            Possible Matching Reports ({reportMatches.length})
+          </Text>
+          <View style={styles.matchesStack}>
+            {reportMatches.map((suggestion) => {
+              const decision =
+                matchFeedbackByPairKey[suggestion.pairKey]?.decision;
+              return (
+                <MatchSuggestionCard
+                  key={suggestion.pairKey}
+                  suggestion={suggestion}
+                  decision={decision}
+                  onOpenCandidate={() =>
+                    navigation.push('ReportDetail', {
+                      reportId: suggestion.candidateReport.id,
+                    })
+                  }
+                  onConfirm={() => {
+                    confirmMatch(suggestion.pairKey);
+                    pushNotification({
+                      category: 'report_match',
+                      title: 'Match confirmed!',
+                      body: `You confirmed a possible match with "${suggestion.candidateReport.title}".`,
+                      reportId: suggestion.candidateReport.id,
+                    });
+                  }}
+                  onDismiss={() => dismissMatch(suggestion.pairKey)}
+                  onReportIncorrect={(reason) => {
+                    reportIncorrectMatch(suggestion.pairKey, reason);
+                    Alert.alert(
+                      'Feedback Recorded',
+                      'Thanks! This suggestion was removed.'
+                    );
+                  }}
+                  onMessage={() => {
+                    const conv = openOrCreateConversationForReport(
+                      suggestion.candidateReport
+                    );
+                    navigation.navigate('ChatThread', {
+                      conversationId: conv.id,
+                    });
+                  }}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
       {reportTips.length > 0 ? (
         <Card variant="outlined" style={styles.tipsCard}>
           <Text style={[typography.sectionTitle, styles.sectionTitle]}>
@@ -708,6 +776,10 @@ const styles = StyleSheet.create({
   },
   actionConfirm: {
     flex: 1.5,
+  },
+  matchesStack: {
+    gap: spacing.md,
+    marginTop: spacing.xs,
   },
   tipsCard: {
     gap: spacing.md,

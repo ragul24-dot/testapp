@@ -41,6 +41,7 @@ import {
   SORT_OPTION_LABELS,
   SortOption,
 } from '../features/reports/feedFilters';
+import { findAllMatchSuggestions } from '../features/reports/matchingEngine';
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -71,6 +72,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
   const {
     reports,
     savedReportIds,
+    matchFeedbackByPairKey,
     toggleSaveReport,
     isReportSaved,
     isLoading,
@@ -119,6 +121,14 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
     () => reports.filter((item) => item.status === 'open').length,
     [reports]
   );
+
+  const activeMatchCount = useMemo(() => {
+    const suggestions = findAllMatchSuggestions(reports);
+    return suggestions.filter((s) => {
+      const decision = matchFeedbackByPairKey[s.pairKey]?.decision;
+      return decision !== 'dismissed' && decision !== 'incorrect';
+    }).length;
+  }, [reports, matchFeedbackByPairKey]);
 
   useEffect(() => {
     let mounted = true;
@@ -365,6 +375,35 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
           </Text>
         </Card>
       </View>
+
+      {activeMatchCount > 0 ? (
+        <Card
+          variant="outlined"
+          onPress={() => navigation.navigate('Matches')}
+          accessibilityLabel={`View ${activeMatchCount} smart match suggestions`}
+          style={styles.matchesBanner}
+        >
+          <View style={styles.matchesBannerRow}>
+            <View style={styles.matchesIconWrap}>
+              <AppIcon name="sparkles" size="sm" color={colors.primaryDark} />
+            </View>
+            <View style={styles.matchesTextCol}>
+              <Text style={[typography.label, styles.matchesTitle]}>
+                {activeMatchCount} Smart Match{' '}
+                {activeMatchCount === 1 ? 'Suggestion' : 'Suggestions'}
+              </Text>
+              <Text style={[typography.caption, styles.matchesSub]}>
+                Possible Lost & Found pairs detected nearby — tap to review
+              </Text>
+            </View>
+            <AppIcon
+              name="chevron-forward"
+              size="sm"
+              color={colors.primaryDark}
+            />
+          </View>
+        </Card>
+      ) : null}
 
       <View style={styles.searchRow}>
         <View style={styles.searchWrapper}>
@@ -789,6 +828,34 @@ const styles = StyleSheet.create({
     color: colors.foundText,
   },
   quickActionSub: {
+    color: colors.textSecondary,
+  },
+  matchesBanner: {
+    padding: spacing.md,
+    backgroundColor: colors.primaryTint,
+    borderColor: colors.primaryLight,
+  },
+  matchesBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  matchesIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  matchesTextCol: {
+    flex: 1,
+    gap: 1,
+  },
+  matchesTitle: {
+    color: colors.primaryDark,
+  },
+  matchesSub: {
     color: colors.textSecondary,
   },
   searchRow: {
