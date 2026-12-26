@@ -4,6 +4,8 @@ export { Button } from './Button';
 export type { ButtonSize, ButtonVariant } from './Button';
 export { Card } from './Card';
 export type { CardVariant } from './Card';
+export { CategoryFilterChips } from './CategoryFilterChips';
+export type { CategoryFilter } from './CategoryFilterChips';
 export { EmptyState } from './EmptyState';
 export { FilterChips } from './FilterChips';
 export type { FeedFilter } from './FilterChips';

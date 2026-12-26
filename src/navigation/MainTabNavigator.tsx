@@ -25,7 +25,7 @@ export function MainTabNavigator() {
             keyof MainTabParamList,
             keyof typeof Ionicons.glyphMap
           > = {
-            Feed: focused ? 'newspaper' : 'newspaper-outline',
+            Feed: focused ? 'home' : 'home-outline',
             CreateReport: focused ? 'add-circle' : 'add-circle-outline',
             Profile: focused ? 'people' : 'people-outline',
           };
@@ -36,7 +36,7 @@ export function MainTabNavigator() {
       <Tab.Screen
         name="Feed"
         component={FeedScreen}
-        options={{ title: 'Feed' }}
+        options={{ title: 'Home' }}
       />
       <Tab.Screen
         name="CreateReport"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -34,11 +34,22 @@ interface FormErrors {
   description?: string;
 }
 
-export function CreateReportScreen({ navigation }: CreateReportScreenProps) {
+export function CreateReportScreen({
+  navigation,
+  route,
+}: CreateReportScreenProps) {
   const { user } = useAuth();
   const { addReport } = useReports();
 
-  const [type, setType] = useState<ReportType>('lost');
+  const [type, setType] = useState<ReportType>(
+    route.params?.initialType ?? 'lost'
+  );
+
+  useEffect(() => {
+    if (route.params?.initialType) {
+      setType(route.params.initialType);
+    }
+  }, [route.params?.initialType]);
   const [category, setCategory] = useState<ReportCategory>('keys');
   const [title, setTitle] = useState('');
   const [neighbourhood, setNeighbourhood] = useState(

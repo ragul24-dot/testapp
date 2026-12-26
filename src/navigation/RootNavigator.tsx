@@ -4,6 +4,7 @@ import { LoadingState, ScreenContainer } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
 import { DesignSystemScreen } from '../screens/DesignSystemScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { ReportDetailScreen } from '../screens/ReportDetailScreen';
 import { SignUpScreen } from '../screens/SignUpScreen';
@@ -64,6 +65,11 @@ export function RootNavigator() {
         name="ReportDetail"
         component={ReportDetailScreen}
         options={{ title: 'Report Details' }}
+      />
+      <AppStack.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{ title: 'Notifications' }}
       />
       <AppStack.Screen
         name="DesignSystem"
