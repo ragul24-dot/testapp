@@ -109,6 +109,22 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
       icon: 'settings-outline',
       onPress: () => navigation.navigate('AccountSettings'),
     },
+    {
+      title: 'Trust & Safety Center',
+      subtitle: 'Safe meetup guide, blocked users & moderation flags',
+      icon: 'shield-checkmark-outline',
+      onPress: () => navigation.navigate('SafetyCenter'),
+    },
+    ...(user?.role === 'admin'
+      ? [
+          {
+            title: 'Admin & Moderation',
+            subtitle: 'Review flags, hide reports, suspend accounts & audit log',
+            icon: 'shield-outline' as AppIconName,
+            onPress: () => navigation.navigate('AdminDashboard'),
+          },
+        ]
+      : []),
   ];
 
   const hasConsent =

@@ -1,3 +1,4 @@
+export { AdminRoleGuard } from './AdminRoleGuard';
 export { AppIcon } from './AppIcon';
 export type { AppIconName, AppIconSize } from './AppIcon';
 export { Button } from './Button';

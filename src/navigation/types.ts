@@ -25,5 +25,7 @@ export type RootStackParamList = {
   MyReports: { initialFilter?: 'all' | 'active' | 'recovered' } | undefined;
   SavedReports: undefined;
   AccountSettings: undefined;
+  SafetyCenter: undefined;
+  AdminDashboard: undefined;
   DesignSystem: undefined;
 };

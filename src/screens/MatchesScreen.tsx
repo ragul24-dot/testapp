@@ -10,6 +10,7 @@ import { useMessaging } from '../features/messaging/MessagingContext';
 import { useNotifications } from '../features/notifications/NotificationsContext';
 import { findAllMatchSuggestions } from '../features/reports/matchingEngine';
 import { useReports } from '../features/reports/ReportsContext';
+import { useSafety } from '../features/safety/SafetyContext';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 
@@ -33,11 +34,20 @@ export function MatchesScreen({ navigation }: MatchesScreenProps) {
   } = useReports();
   const { openOrCreateConversationForReport } = useMessaging();
   const { pushNotification } = useNotifications();
+  const { isReportHidden, isUserBlocked, isAccountSuspended } = useSafety();
   const [filter, setFilter] = useState<MatchTabFilter>('active');
 
   const allSuggestions = useMemo(
-    () => findAllMatchSuggestions(reports),
-    [reports]
+    () =>
+      findAllMatchSuggestions(
+        reports.filter(
+          (r) =>
+            !isReportHidden(r.id) &&
+            !isUserBlocked(r.reporterId, r.reporterName) &&
+            !isAccountSuspended(r.reporterId, r.reporterName)
+        )
+      ),
+    [reports, isReportHidden, isUserBlocked, isAccountSuspended]
   );
 
   const visibleSuggestions = useMemo(() => {

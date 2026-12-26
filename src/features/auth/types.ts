@@ -1,3 +1,6 @@
+export type UserRole = 'member' | 'admin';
+export type AccountStatus = 'active' | 'suspended';
+
 export interface UserPrivacyPreferences {
   shareEmailWithMatches: boolean;
   sharePhoneWithMatches: boolean;
@@ -17,6 +20,8 @@ export interface AuthUser {
   fullName: string;
   email: string;
   neighbourhood: string;
+  role: UserRole;
+  accountStatus: AccountStatus;
   profileImageUri?: string;
   isVerified: boolean;
   privacyPreferences: UserPrivacyPreferences;

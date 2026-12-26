@@ -52,7 +52,7 @@ export function ReviewReportScreen({
     ? draft.reporterName || 'Neighbour'
     : 'Verified Neighbour (Hidden)';
 
-  const handleConfirmSubmit = async () => {
+  const executeSubmit = async () => {
     setIsSubmitting(true);
     try {
       const created = addReport(draft);
@@ -97,6 +97,31 @@ export function ReviewReportScreen({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleConfirmSubmit = () => {
+    const sharesPhoneOrExactAddress =
+      !draft.privacySettings.hideExactAddress ||
+      draft.contactPreference === 'phone_masked';
+
+    if (sharesPhoneOrExactAddress) {
+      Alert.alert(
+        'Confirm Sensitive Details',
+        'You chose to include contact details or disable approximate-only address hiding. Continue publishing this report?',
+        [
+          { text: 'Review & Edit', style: 'cancel' },
+          {
+            text: 'Publish Report',
+            onPress: () => {
+              void executeSubmit();
+            },
+          },
+        ]
+      );
+      return;
+    }
+
+    void executeSubmit();
   };
 
   return (

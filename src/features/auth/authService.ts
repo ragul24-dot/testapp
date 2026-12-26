@@ -82,9 +82,20 @@ async function createSession(userId: string): Promise<AuthSession> {
   return session;
 }
 
+function resolveRoleForEmail(email: string, existingRole?: AuthUser['role']): AuthUser['role'] {
+  if (existingRole) {
+    return existingRole;
+  }
+  return email.trim().toLowerCase().endsWith('@findora.admin')
+    ? 'admin'
+    : 'member';
+}
+
 function hydrateUserDefaults(rawUser: AuthUser, onboardingDone: boolean): AuthUser {
   return {
     ...rawUser,
+    role: resolveRoleForEmail(rawUser.email, rawUser.role),
+    accountStatus: rawUser.accountStatus ?? 'active',
     isVerified: rawUser.isVerified ?? true,
     privacyPreferences: rawUser.privacyPreferences ?? DEFAULT_USER_PRIVACY,
     hasCompletedOnboarding: onboardingDone,
@@ -120,6 +131,8 @@ export const authService = {
       fullName: input.fullName.trim(),
       email: normalizedEmail,
       neighbourhood: input.neighbourhood.trim(),
+      role: resolveRoleForEmail(normalizedEmail),
+      accountStatus: 'active',
       isVerified: true,
       privacyPreferences: DEFAULT_USER_PRIVACY,
       hasCompletedOnboarding: false,
@@ -159,6 +172,11 @@ export const authService = {
       (await loadOnboardingCompleted(account.user.id));
 
     const hydratedUser = hydrateUserDefaults(account.user, onboardingDone);
+    if (hydratedUser.accountStatus === 'suspended') {
+      throw new AuthServiceError(
+        'This account has been suspended by Findora moderation.'
+      );
+    }
 
     const session = await createSession(hydratedUser.id);
     return { user: hydratedUser, session };
@@ -198,8 +216,14 @@ export const authService = {
       match.user.hasCompletedOnboarding ||
       (await loadOnboardingCompleted(match.user.id));
 
+    const hydrated = hydrateUserDefaults(match.user, onboardingDone);
+    if (hydrated.accountStatus === 'suspended') {
+      await deleteSecureItem(SESSION_KEY);
+      return null;
+    }
+
     return {
-      user: hydrateUserDefaults(match.user, onboardingDone),
+      user: hydrated,
       session,
     };
   },
@@ -299,6 +323,35 @@ export const authService = {
     await writeAccounts(accounts);
 
     return updatedUser;
+  },
+
+  async listRegisteredUsers(): Promise<AuthUser[]> {
+    const accounts = await readAccounts();
+    return accounts.map((record) =>
+      hydrateUserDefaults(record.user, record.user.hasCompletedOnboarding)
+    );
+  },
+
+  async setAccountStatus(
+    targetUserId: string,
+    accountStatus: AuthUser['accountStatus']
+  ): Promise<void> {
+    const accounts = await readAccounts();
+    const index = accounts.findIndex(
+      (record) => record.user.id === targetUserId
+    );
+    if (index === -1) {
+      return;
+    }
+    const current = hydrateUserDefaults(
+      accounts[index].user,
+      accounts[index].user.hasCompletedOnboarding
+    );
+    accounts[index] = {
+      ...accounts[index],
+      user: { ...current, accountStatus },
+    };
+    await writeAccounts(accounts);
   },
 
   async logout(): Promise<void> {

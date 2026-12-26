@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -50,6 +51,7 @@ import {
   SafeStorageStatus,
   TimeOfDay,
 } from '../features/reports/types';
+import { analyzeSuspiciousContent } from '../features/safety/safetyService';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 
@@ -167,6 +169,13 @@ export function CreateReportScreen({
   const [isDraftHydrated, setIsDraftHydrated] = useState(false);
 
   const isFoundReport = type === 'found';
+  const liveSuspicion = useMemo(
+    () =>
+      analyzeSuspiciousContent(
+        `${title} ${description} ${pickupInstructions}`
+      ),
+    [title, description, pickupInstructions]
+  );
   const hasUploadingImage = useMemo(
     () => imageAttachments.some((item) => item.status === 'uploading'),
     [imageAttachments]
@@ -953,9 +962,28 @@ export function CreateReportScreen({
               </View>
               <Switch
                 value={privacySettings.hideExactAddress}
-                onValueChange={(val) =>
-                  setPrivacySettings((p) => ({ ...p, hideExactAddress: val }))
-                }
+                onValueChange={(val) => {
+                  if (!val) {
+                    Alert.alert(
+                      'Expose Exact Location Note?',
+                      'Disabling "Approximate Area Only" may display specific street numbers you typed publicly. Keep approximate area protected unless strictly needed.',
+                      [
+                        { text: 'Keep Protected', style: 'cancel' },
+                        {
+                          text: 'Allow Exact Text',
+                          style: 'destructive',
+                          onPress: () =>
+                            setPrivacySettings((p) => ({
+                              ...p,
+                              hideExactAddress: false,
+                            })),
+                        },
+                      ]
+                    );
+                    return;
+                  }
+                  setPrivacySettings((p) => ({ ...p, hideExactAddress: true }));
+                }}
                 trackColor={{ false: colors.border, true: colors.primaryLight }}
                 thumbColor={
                   privacySettings.hideExactAddress
@@ -1011,6 +1039,15 @@ export function CreateReportScreen({
               />
             </View>
           </Card>
+
+          {liveSuspicion.level !== 'none' ? (
+            <SafetyBanner
+              title="Suspicious Content Warning"
+              description={liveSuspicion.warnings[0]}
+              tone="warning"
+              iconName="warning-outline"
+            />
+          ) : null}
 
           <SafetyBanner
             title="Review Before Publishing"

@@ -40,6 +40,7 @@ import {
   removeRecentSearch,
 } from '../features/reports/recentSearchesStorage';
 import { useReports } from '../features/reports/ReportsContext';
+import { useSafety } from '../features/safety/SafetyContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 
@@ -53,6 +54,7 @@ const SUGGESTED_QUERIES = ['keys', 'Oakwood Park', 'today', 'wallet', 'pets'];
 export function SearchScreen({ navigation }: SearchScreenProps) {
   const { user } = useAuth();
   const { reports, isReportSaved, toggleSaveReport } = useReports();
+  const { isUserBlocked, isReportHidden, isAccountSuspended } = useSafety();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<FeedFilter>('all');
@@ -100,7 +102,12 @@ export function SearchScreen({ navigation }: SearchScreenProps) {
   const results = useMemo(
     () =>
       filterAndMeasureReports(
-        reports,
+        reports.filter(
+          (item) =>
+            !isReportHidden(item.id) &&
+            !isUserBlocked(item.reporterId, item.reporterName) &&
+            !isAccountSuspended(item.reporterId, item.reporterName)
+        ),
         {
           status: statusFilter,
           category: categoryFilter,
@@ -114,6 +121,9 @@ export function SearchScreen({ navigation }: SearchScreenProps) {
       ),
     [
       reports,
+      isReportHidden,
+      isUserBlocked,
+      isAccountSuspended,
       statusFilter,
       categoryFilter,
       dateRange,

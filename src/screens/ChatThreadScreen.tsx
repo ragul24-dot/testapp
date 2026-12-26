@@ -29,6 +29,8 @@ import {
   ChatMessage,
   MessageReportReason,
 } from '../features/messaging/types';
+import { useSafety } from '../features/safety/SafetyContext';
+import { analyzeSuspiciousContent } from '../features/safety/safetyService';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 
@@ -69,6 +71,7 @@ export function ChatThreadScreen({
     toggleBlockConversation,
     reportConversation,
   } = useMessaging();
+  const { blockUser, submitModerationFlag } = useSafety();
 
   const conversation = getConversationById(conversationId);
   const messages = getMessages(conversationId);
@@ -126,23 +129,46 @@ export function ChatThreadScreen({
         {
           text: 'Block',
           style: 'destructive',
-          onPress: () => toggleBlockConversation(conversation.id),
+          onPress: () => {
+            toggleBlockConversation(conversation.id);
+            blockUser({
+              userId: conversation.participantId,
+              displayName: conversation.participantName,
+            });
+          },
         },
       ]
     );
   };
 
   const handleSubmitReport = () => {
+    const reasonLabel =
+      REPORT_REASONS.find((r) => r.id === selectedReason)?.label ??
+      selectedReason;
     reportConversation(conversation.id, selectedReason);
+    submitModerationFlag({
+      targetId: conversation.id,
+      targetType: 'conversation',
+      targetLabel: `Chat with ${conversation.participantName}`,
+      reason: reasonLabel,
+    });
     if (!conversation.isBlocked) {
       toggleBlockConversation(conversation.id);
+      blockUser({
+        userId: conversation.participantId,
+        displayName: conversation.participantName,
+      });
     }
     setIsReportModalOpen(false);
     Alert.alert(
       'Conversation Reported',
-      'We recorded your safety report and blocked further messages in this thread.'
+      'We added a moderation flag and blocked further messages in this thread.'
     );
   };
+
+  const threadSuspicion = analyzeSuspiciousContent(
+    `${draft} ${messages.map((m) => m.body).join(' ')}`
+  );
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
     const isMine = item.senderId === 'self' || item.senderId === user?.id;
@@ -269,6 +295,17 @@ export function ChatThreadScreen({
             description="This conversation has been flagged and muted."
             tone="warning"
             iconName="flag-outline"
+          />
+        </View>
+      ) : null}
+
+      {threadSuspicion.level !== 'none' ? (
+        <View style={styles.bannerPadding}>
+          <SafetyBanner
+            title="Suspicious Content Caution"
+            description={threadSuspicion.warnings[0]}
+            tone="warning"
+            iconName="warning-outline"
           />
         </View>
       ) : null}

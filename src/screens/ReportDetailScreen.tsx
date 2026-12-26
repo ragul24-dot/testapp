@@ -34,6 +34,8 @@ import {
   REPORT_STATUS_META,
   REPORT_STATUS_OPTIONS,
 } from '../features/reports/statusWorkflow';
+import { useSafety } from '../features/safety/SafetyContext';
+import { analyzeSuspiciousContent } from '../features/safety/safetyService';
 import {
   AbuseReason,
   ContactPreference,
@@ -88,6 +90,13 @@ export function ReportDetailScreen({
   const { user } = useAuth();
   const { openOrCreateConversationForReport } = useMessaging();
   const { pushNotification } = useNotifications();
+  const {
+    isUserBlocked,
+    blockUser,
+    isReportHidden,
+    submitModerationFlag,
+    hasModerationFlag,
+  } = useSafety();
   const {
     reports,
     getReportById,
@@ -161,13 +170,22 @@ export function ReportDetailScreen({
   const isOwner = isReportOwnedByUser(report, user?.id, user?.fullName);
   const isSaved = isReportSaved(report.id);
   const reportTips = tipsByReportId[report.id] ?? [];
-  const flaggedReason = flaggedReportIds[report.id];
+  const moderationFlag = hasModerationFlag(report.id);
+  const flaggedReason = flaggedReportIds[report.id] ?? moderationFlag?.reason;
+  const isReporterBlocked = isUserBlocked(
+    report.reporterId,
+    report.reporterName
+  );
+  const isHiddenByAdmin = isReportHidden(report.id);
+  const suspicion = analyzeSuspiciousContent(
+    `${report.title} ${report.description} ${report.pickupInstructions ?? ''}`
+  );
 
   const displayReporter = report.privacySettings.showReporterName
     ? report.reporterName
     : 'Verified Neighbour';
 
-  const handleShare = async () => {
+  const executeShare = async () => {
     const typeLabel = report.type === 'lost' ? 'Lost Item' : 'Found Item';
     const message = [
       `[Findora · ${typeLabel}] ${report.title}`,
@@ -189,6 +207,22 @@ export function ReportDetailScreen({
         'Could not open the share sheet on this device.'
       );
     }
+  };
+
+  const handleShare = () => {
+    Alert.alert(
+      'Confirm Public Share',
+      `Share approximate details for "${report.title}"? Personal phone numbers, emails, and exact addresses are not included.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Share Safely',
+          onPress: () => {
+            void executeShare();
+          },
+        },
+      ]
+    );
   };
 
   const handleSendTip = () => {
@@ -223,11 +257,44 @@ export function ReportDetailScreen({
   };
 
   const handleSubmitAbuse = () => {
+    const reasonLabel =
+      ABUSE_REASONS.find((r) => r.id === selectedAbuseReason)?.label ??
+      selectedAbuseReason;
     flagReport(report.id, selectedAbuseReason);
+    submitModerationFlag({
+      targetId: report.id,
+      targetType: 'report',
+      targetLabel: report.title,
+      reason: reasonLabel,
+    });
     setIsAbuseModalOpen(false);
     Alert.alert(
-      'Report Flagged',
-      'Thank you for helping keep Findora safe. Our community review team will check this post.'
+      'Moderation Flag Submitted',
+      'Thank you for helping keep Findora safe. Our moderation queue has flagged this post for review.'
+    );
+  };
+
+  const handleBlockReporter = () => {
+    Alert.alert(
+      'Block User',
+      `Block ${displayReporter}? Their reports will be hidden from your feed and they will not be able to message you.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block User',
+          style: 'destructive',
+          onPress: () => {
+            blockUser({
+              userId: report.reporterId,
+              displayName: report.reporterName,
+            });
+            Alert.alert(
+              'User Blocked',
+              `${displayReporter} has been blocked. You can manage blocked users anytime in the Trust & Safety Center.`
+            );
+          },
+        },
+      ]
     );
   };
 
@@ -280,12 +347,39 @@ export function ReportDetailScreen({
 
       <Text style={[typography.screenTitle, styles.title]}>{report.title}</Text>
 
+      {isHiddenByAdmin ? (
+        <SafetyBanner
+          title="Hidden From Public Feed"
+          description="This report has been hidden by Findora moderation."
+          tone="warning"
+          iconName="eye-off-outline"
+        />
+      ) : null}
+
       {flaggedReason ? (
         <SafetyBanner
-          title="Flagged for Community Review"
-          description="You reported this post for review. Thank you for helping keep the neighbourhood safe."
+          title="Moderation Flag: Pending Review"
+          description="This post has been flagged for community moderation review."
           tone="warning"
           iconName="flag-outline"
+        />
+      ) : null}
+
+      {suspicion.level !== 'none' ? (
+        <SafetyBanner
+          title="Suspicious Content Caution"
+          description={suspicion.warnings[0]}
+          tone="warning"
+          iconName="warning-outline"
+        />
+      ) : null}
+
+      {isReporterBlocked ? (
+        <SafetyBanner
+          title="Reporter Blocked"
+          description="You blocked this user. Manage blocked accounts in the Trust & Safety Center."
+          tone="info"
+          iconName="ban-outline"
         />
       ) : null}
 
@@ -403,6 +497,14 @@ export function ReportDetailScreen({
         tone="info"
       />
 
+      <Button
+        label="Read Safe Meetup Guidance"
+        leftIcon="shield-checkmark-outline"
+        variant="ghost"
+        size="sm"
+        onPress={() => navigation.navigate('SafetyCenter')}
+      />
+
       <View style={styles.primaryActions}>
         <Button
           label="Message Neighbour Safely"
@@ -440,9 +542,7 @@ export function ReportDetailScreen({
               label="Share"
               leftIcon="share-social-outline"
               variant="outline"
-              onPress={() => {
-                void handleShare();
-              }}
+              onPress={handleShare}
             />
           </View>
         </View>
@@ -483,13 +583,28 @@ export function ReportDetailScreen({
           )}
         </Card>
 
-        <Button
-          label={flaggedReason ? 'Abuse Reported' : 'Report Abuse'}
-          leftIcon="flag-outline"
-          variant="ghost"
-          disabled={Boolean(flaggedReason)}
-          onPress={() => setIsAbuseModalOpen(true)}
-        />
+        <View style={styles.secondaryActionsRow}>
+          <View style={styles.actionHalf}>
+            <Button
+              label={flaggedReason ? 'Flagged' : 'Report Abuse'}
+              leftIcon="flag-outline"
+              variant="ghost"
+              disabled={Boolean(flaggedReason)}
+              onPress={() => setIsAbuseModalOpen(true)}
+            />
+          </View>
+          {!isOwner ? (
+            <View style={styles.actionHalf}>
+              <Button
+                label={isReporterBlocked ? 'Blocked' : 'Block User'}
+                leftIcon="ban-outline"
+                variant="ghost"
+                disabled={isReporterBlocked}
+                onPress={handleBlockReporter}
+              />
+            </View>
+          ) : null}
+        </View>
       </View>
 
       {reportMatches.length > 0 ? (

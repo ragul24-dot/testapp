@@ -235,7 +235,27 @@ export function AccountSettingsScreen({
             <Switch
               value={privacyPrefs.shareEmailWithMatches}
               onValueChange={(val) => {
-                setPrivacyPrefs((p) => ({ ...p, shareEmailWithMatches: val }));
+                if (val) {
+                  Alert.alert(
+                    'Confirm Email Sharing Consent',
+                    'Allow your email address to be shared only after you explicitly approve a Lost/Found match?',
+                    [
+                      { text: 'Keep Private', style: 'cancel' },
+                      {
+                        text: 'Enable Consent',
+                        onPress: () => {
+                          setPrivacyPrefs((p) => ({
+                            ...p,
+                            shareEmailWithMatches: true,
+                          }));
+                          setSavedBanner(false);
+                        },
+                      },
+                    ]
+                  );
+                  return;
+                }
+                setPrivacyPrefs((p) => ({ ...p, shareEmailWithMatches: false }));
                 setSavedBanner(false);
               }}
               trackColor={{ false: colors.border, true: colors.primaryLight }}
@@ -259,7 +279,27 @@ export function AccountSettingsScreen({
             <Switch
               value={privacyPrefs.sharePhoneWithMatches}
               onValueChange={(val) => {
-                setPrivacyPrefs((p) => ({ ...p, sharePhoneWithMatches: val }));
+                if (val) {
+                  Alert.alert(
+                    'Confirm Phone Sharing Consent',
+                    'Only share your phone number when you explicitly approve a match. Keep disabled if you prefer Findora in-app chat.',
+                    [
+                      { text: 'Keep Hidden', style: 'cancel' },
+                      {
+                        text: 'Enable Consent',
+                        onPress: () => {
+                          setPrivacyPrefs((p) => ({
+                            ...p,
+                            sharePhoneWithMatches: true,
+                          }));
+                          setSavedBanner(false);
+                        },
+                      },
+                    ]
+                  );
+                  return;
+                }
+                setPrivacyPrefs((p) => ({ ...p, sharePhoneWithMatches: false }));
                 setSavedBanner(false);
               }}
               trackColor={{ false: colors.border, true: colors.primaryLight }}

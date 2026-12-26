@@ -43,6 +43,7 @@ import {
 } from '../features/reports/feedFilters';
 import { findAllMatchSuggestions } from '../features/reports/matchingEngine';
 import { isActiveReportStatus } from '../features/reports/statusWorkflow';
+import { useSafety } from '../features/safety/SafetyContext';
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -70,6 +71,7 @@ const DATE_LABELS: Record<DateRangeFilter, string> = {
 export function FeedScreen({ navigation }: FeedScreenProps) {
   const { user } = useAuth();
   const { unreadCount: unreadNotificationCount } = useNotifications();
+  const { isUserBlocked, isReportHidden, isAccountSuspended } = useSafety();
   const {
     reports,
     savedReportIds,
@@ -118,18 +120,31 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
     return Array.from(unique);
   }, [reports, currentNeighbourhood]);
 
+  const visibleSourceReports = useMemo(
+    () =>
+      reports.filter(
+        (item) =>
+          !isReportHidden(item.id) &&
+          !isUserBlocked(item.reporterId, item.reporterName) &&
+          !isAccountSuspended(item.reporterId, item.reporterName)
+      ),
+    [reports, isReportHidden, isUserBlocked, isAccountSuspended]
+  );
+
   const openCount = useMemo(
-    () => reports.filter((item) => isActiveReportStatus(item.status)).length,
-    [reports]
+    () =>
+      visibleSourceReports.filter((item) => isActiveReportStatus(item.status))
+        .length,
+    [visibleSourceReports]
   );
 
   const activeMatchCount = useMemo(() => {
-    const suggestions = findAllMatchSuggestions(reports);
+    const suggestions = findAllMatchSuggestions(visibleSourceReports);
     return suggestions.filter((s) => {
       const decision = matchFeedbackByPairKey[s.pairKey]?.decision;
       return decision !== 'dismissed' && decision !== 'incorrect';
     }).length;
-  }, [reports, matchFeedbackByPairKey]);
+  }, [visibleSourceReports, matchFeedbackByPairKey]);
 
   useEffect(() => {
     let mounted = true;
@@ -147,7 +162,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
   const filteredReports = useMemo(
     () =>
       filterAndMeasureReports(
-        reports,
+        visibleSourceReports,
         {
           status: statusFilter,
           category: categoryFilter,
@@ -160,7 +175,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
         userCoords
       ),
     [
-      reports,
+      visibleSourceReports,
       statusFilter,
       categoryFilter,
       dateRange,
