@@ -17,6 +17,12 @@ export type ContactPreference =
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 
+export type SafeStorageStatus =
+  | 'with_finder'
+  | 'local_business'
+  | 'community_desk'
+  | 'police_station';
+
 export interface ReportPrivacySettings {
   hideExactAddress: boolean;
   showReporterName: boolean;
@@ -41,6 +47,8 @@ export interface LostFoundReport {
   imageUris: string[];
   rewardOffered: boolean;
   rewardAmount?: string;
+  safeStorageStatus?: SafeStorageStatus;
+  pickupInstructions?: string;
   privacySettings: ReportPrivacySettings;
 }
 
@@ -59,6 +67,8 @@ export interface CreateReportInput {
   imageUris: string[];
   rewardOffered: boolean;
   rewardAmount?: string;
+  safeStorageStatus?: SafeStorageStatus;
+  pickupInstructions?: string;
   privacySettings: ReportPrivacySettings;
 }
 

@@ -12,7 +12,7 @@ import { getCategoryMeta } from '../constants/categories';
 import { useAuth } from '../features/auth/AuthContext';
 import { clearReportDraft } from '../features/reports/reportDraftStorage';
 import { useReports } from '../features/reports/ReportsContext';
-import { ContactPreference } from '../features/reports/types';
+import { ContactPreference, SafeStorageStatus } from '../features/reports/types';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, typography } from '../theme';
 
@@ -25,6 +25,13 @@ const CONTACT_LABELS: Record<ContactPreference, string> = {
   in_app_message: 'In-App Findora Message',
   phone_masked: 'Phone / Text Note',
   community_desk: 'Local Community Desk',
+};
+
+const STORAGE_LABELS: Record<SafeStorageStatus, string> = {
+  with_finder: 'Kept safely with finder',
+  local_business: 'Stored at local shop / cafe',
+  community_desk: 'Dropped at community / security desk',
+  police_station: 'Handed to local police station',
 };
 
 export function ReviewReportScreen({
@@ -45,7 +52,7 @@ export function ReviewReportScreen({
     setIsSubmitting(true);
     try {
       addReport(draft);
-      await clearReportDraft(user?.id);
+      await clearReportDraft(draft.type, user?.id);
       Alert.alert(
         'Report Published',
         'Your neighbourhood report is now live on the Findora feed.',
@@ -158,6 +165,30 @@ export function ReviewReportScreen({
               {draft.contactHint ? ` · ${draft.contactHint}` : ''}
             </Text>
           </View>
+
+          {draft.type === 'found' && draft.safeStorageStatus ? (
+            <View style={styles.metaRow}>
+              <AppIcon
+                name="shield-checkmark-outline"
+                size="sm"
+                color={colors.primary}
+              />
+              <Text style={[typography.body, styles.metaText]}>
+                Storage: {STORAGE_LABELS[draft.safeStorageStatus]}
+              </Text>
+            </View>
+          ) : null}
+
+          {draft.type === 'found' && draft.pickupInstructions ? (
+            <View style={styles.pickupBox}>
+              <Text style={[typography.label, styles.pickupTitle]}>
+                Pickup Instructions
+              </Text>
+              <Text style={[typography.body, styles.pickupBody]}>
+                {draft.pickupInstructions}
+              </Text>
+            </View>
+          ) : null}
 
           {draft.rewardOffered ? (
             <View style={styles.rewardBox}>
@@ -326,6 +357,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.warningBorder,
     marginTop: spacing.xs,
+  },
+  pickupBox: {
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+    marginTop: spacing.xs,
+  },
+  pickupTitle: {
+    color: colors.primaryDark,
+  },
+  pickupBody: {
+    color: colors.textSecondary,
   },
   rewardText: {
     color: colors.warningText,

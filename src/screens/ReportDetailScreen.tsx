@@ -11,6 +11,7 @@ import {
 } from '../components';
 import { getCategoryMeta } from '../constants/categories';
 import { useReports } from '../features/reports/ReportsContext';
+import { SafeStorageStatus } from '../features/reports/types';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
@@ -19,6 +20,13 @@ type ReportDetailScreenProps = NativeStackScreenProps<
   RootStackParamList,
   'ReportDetail'
 >;
+
+const STORAGE_LABELS: Record<SafeStorageStatus, string> = {
+  with_finder: 'Kept safely with finder',
+  local_business: 'Stored at local shop / cafe',
+  community_desk: 'Dropped at community / security desk',
+  police_station: 'Handed to local police station',
+};
 
 export function ReportDetailScreen({
   route,
@@ -108,6 +116,18 @@ export function ReportDetailScreen({
             {report.contactHint || 'Message via Findora'}
           </Text>
         </View>
+        {report.type === 'found' && report.safeStorageStatus ? (
+          <View style={styles.infoRow}>
+            <AppIcon
+              name="shield-checkmark-outline"
+              size="sm"
+              color={colors.primary}
+            />
+            <Text style={[typography.body, styles.infoText]}>
+              Storage: {STORAGE_LABELS[report.safeStorageStatus]}
+            </Text>
+          </View>
+        ) : null}
         {report.rewardOffered && report.rewardAmount ? (
           <View style={styles.rewardBanner}>
             <AppIcon name="gift-outline" size="sm" color={colors.warningText} />
@@ -126,6 +146,17 @@ export function ReportDetailScreen({
           {report.description}
         </Text>
       </View>
+
+      {report.type === 'found' && report.pickupInstructions ? (
+        <Card variant="subtle" style={styles.pickupCard}>
+          <Text style={[typography.cardTitle, styles.pickupTitle]}>
+            Pickup Instructions
+          </Text>
+          <Text style={[typography.body, styles.description]}>
+            {report.pickupInstructions}
+          </Text>
+        </Card>
+      ) : null}
 
       <SafetyBanner
         title="Safe Meetup Reminder"
@@ -208,5 +239,13 @@ const styles = StyleSheet.create({
   },
   description: {
     color: colors.textSecondary,
+  },
+  pickupCard: {
+    gap: spacing.xs,
+    backgroundColor: colors.primaryTint,
+    borderColor: colors.primaryLight,
+  },
+  pickupTitle: {
+    color: colors.primaryDark,
   },
 });

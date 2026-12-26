@@ -47,6 +47,9 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
     contactHint: 'Left with park security kiosk',
     imageUris: [],
     rewardOffered: false,
+    safeStorageStatus: 'community_desk',
+    pickupInstructions:
+      'Collect from the North Playground security kiosk between 8 AM and 6 PM. Describe the brass tag engraving to claim.',
     privacySettings: {
       hideExactAddress: true,
       showReporterName: true,
@@ -95,6 +98,9 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
     contactHint: 'Reunited with owner',
     imageUris: [],
     rewardOffered: false,
+    safeStorageStatus: 'with_finder',
+    pickupInstructions:
+      'Returned after confirming serial number and pairing status.',
     privacySettings: {
       hideExactAddress: true,
       showReporterName: true,

@@ -17,6 +17,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import {
   AppIcon,
+  AppIconName,
   Button,
   Card,
   FormField,
@@ -31,6 +32,7 @@ import {
   saveReportDraft,
 } from '../features/reports/reportDraftStorage';
 import {
+  detectSensitiveInfo,
   getLocalIsoDate,
   hasValidationErrors,
   ReportValidationErrors,
@@ -42,6 +44,7 @@ import {
   ReportCategory,
   ReportPrivacySettings,
   ReportType,
+  SafeStorageStatus,
   TimeOfDay,
 } from '../features/reports/types';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
@@ -72,12 +75,44 @@ const CONTACT_OPTIONS: {
   {
     id: 'phone_masked',
     label: 'Phone / Text Note',
-    hint: 'Share preferred number or hours',
+    hint: 'Share preferred texting hours or note',
   },
   {
     id: 'community_desk',
     label: 'Community Desk',
-    hint: 'Leave updates at local shop/kiosk',
+    hint: 'Coordinate through local shop or kiosk',
+  },
+];
+
+const STORAGE_OPTIONS: {
+  id: SafeStorageStatus;
+  label: string;
+  subtitle: string;
+  icon: AppIconName;
+}[] = [
+  {
+    id: 'with_finder',
+    label: 'Kept safely with me',
+    subtitle: 'I will hand it over after verifying the owner',
+    icon: 'hand-left-outline',
+  },
+  {
+    id: 'local_business',
+    label: 'Left at local shop / cafe',
+    subtitle: 'Stored with staff near where it was found',
+    icon: 'storefront-outline',
+  },
+  {
+    id: 'community_desk',
+    label: 'Community / security desk',
+    subtitle: 'Logged at park, library, or building desk',
+    icon: 'business-outline',
+  },
+  {
+    id: 'police_station',
+    label: 'Handed to police station',
+    subtitle: 'Turned in to local lost property office',
+    icon: 'shield-outline',
   },
 ];
 
@@ -105,6 +140,9 @@ export function CreateReportScreen({
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [rewardOffered, setRewardOffered] = useState(false);
   const [rewardAmount, setRewardAmount] = useState('');
+  const [safeStorageStatus, setSafeStorageStatus] =
+    useState<SafeStorageStatus>('with_finder');
+  const [pickupInstructions, setPickupInstructions] = useState('');
   const [privacySettings, setPrivacySettings] = useState<ReportPrivacySettings>(
     {
       hideExactAddress: true,
@@ -118,6 +156,8 @@ export function CreateReportScreen({
   const [draftRestored, setDraftRestored] = useState(false);
   const [draftStatusText, setDraftStatusText] = useState<string | null>(null);
   const [isDraftHydrated, setIsDraftHydrated] = useState(false);
+
+  const isFoundReport = type === 'found';
 
   const buildInput = useCallback((): CreateReportInput => {
     return {
@@ -133,8 +173,10 @@ export function CreateReportScreen({
       contactPreference,
       contactHint,
       imageUris,
-      rewardOffered,
-      rewardAmount: rewardOffered ? rewardAmount : undefined,
+      rewardOffered: isFoundReport ? false : rewardOffered,
+      rewardAmount: !isFoundReport && rewardOffered ? rewardAmount : undefined,
+      safeStorageStatus: isFoundReport ? safeStorageStatus : undefined,
+      pickupInstructions: isFoundReport ? pickupInstructions : undefined,
       privacySettings,
     };
   }, [
@@ -150,8 +192,11 @@ export function CreateReportScreen({
     contactPreference,
     contactHint,
     imageUris,
+    isFoundReport,
     rewardOffered,
     rewardAmount,
+    safeStorageStatus,
+    pickupInstructions,
     privacySettings,
   ]);
 
@@ -163,10 +208,14 @@ export function CreateReportScreen({
 
   useEffect(() => {
     let mounted = true;
+    setIsDraftHydrated(false);
+    setDraftRestored(false);
+    setErrors({});
+    setFormErrorBanner(null);
+
     (async () => {
-      const saved = await loadReportDraft(user?.id);
+      const saved = await loadReportDraft(type, user?.id);
       if (mounted && saved) {
-        setType(route.params?.initialType ?? saved.type);
         setCategory(saved.category);
         setTitle(saved.title);
         setDescription(saved.description);
@@ -179,6 +228,8 @@ export function CreateReportScreen({
         setImageUris(saved.imageUris ?? []);
         setRewardOffered(Boolean(saved.rewardOffered));
         setRewardAmount(saved.rewardAmount ?? '');
+        setSafeStorageStatus(saved.safeStorageStatus ?? 'with_finder');
+        setPickupInstructions(saved.pickupInstructions ?? '');
         setPrivacySettings(
           saved.privacySettings ?? {
             hideExactAddress: true,
@@ -187,6 +238,20 @@ export function CreateReportScreen({
           }
         );
         setDraftRestored(true);
+      } else if (mounted) {
+        setTitle('');
+        setDescription('');
+        setDateOccurred(getLocalIsoDate(0));
+        setTimeOfDay('morning');
+        setNeighbourhood(user?.neighbourhood ?? '');
+        setLocationHint('');
+        setContactPreference('in_app_message');
+        setContactHint('');
+        setImageUris([]);
+        setRewardOffered(false);
+        setRewardAmount('');
+        setSafeStorageStatus('with_finder');
+        setPickupInstructions('');
       }
       if (mounted) {
         setIsDraftHydrated(true);
@@ -196,7 +261,7 @@ export function CreateReportScreen({
     return () => {
       mounted = false;
     };
-  }, [user?.id, user?.neighbourhood, route.params?.initialType]);
+  }, [type, user?.id, user?.neighbourhood]);
 
   useEffect(() => {
     if (!isDraftHydrated) {
@@ -206,6 +271,7 @@ export function CreateReportScreen({
       title.trim().length > 0 ||
       description.trim().length > 0 ||
       locationHint.trim().length > 0 ||
+      pickupInstructions.trim().length > 0 ||
       imageUris.length > 0;
 
     if (!hasContent) {
@@ -228,6 +294,7 @@ export function CreateReportScreen({
     title,
     description,
     locationHint,
+    pickupInstructions,
     imageUris,
     buildInput,
     user?.id,
@@ -246,7 +313,7 @@ export function CreateReportScreen({
   };
 
   const handleDiscardDraft = async () => {
-    await clearReportDraft(user?.id);
+    await clearReportDraft(type, user?.id);
     setTitle('');
     setDescription('');
     setDateOccurred(getLocalIsoDate(0));
@@ -258,6 +325,8 @@ export function CreateReportScreen({
     setImageUris([]);
     setRewardOffered(false);
     setRewardAmount('');
+    setSafeStorageStatus('with_finder');
+    setPickupInstructions('');
     setPrivacySettings({
       hideExactAddress: true,
       showReporterName: true,
@@ -362,14 +431,23 @@ export function CreateReportScreen({
         >
           <View style={styles.headerBlock}>
             <Text style={[typography.screenTitle, styles.title]}>
-              {type === 'lost' ? 'Report Lost Item' : 'Report Found Item'}
+              {isFoundReport ? 'Report Found Item' : 'Report Lost Item'}
             </Text>
             <Text style={[typography.body, styles.subtitle]}>
-              {type === 'lost'
-                ? 'Share clear details so neighbours nearby can keep an eye out.'
-                : 'Help return a found belonging safely to its owner.'}
+              {isFoundReport
+                ? 'Help return a found item safely while keeping personal details protected.'
+                : 'Share clear details so neighbours nearby can keep an eye out.'}
             </Text>
           </View>
+
+          {isFoundReport ? (
+            <SafetyBanner
+              title="Protect Sensitive Information"
+              description="Never post card digits, ID numbers, PINs, emails, or photos of barcodes/IDs. Keep one unique detail private so the owner can verify ownership."
+              tone="warning"
+              iconName="lock-closed-outline"
+            />
+          ) : null}
 
           {draftRestored ? (
             <Card variant="subtle" style={styles.draftBanner}>
@@ -380,7 +458,7 @@ export function CreateReportScreen({
                   color={colors.primaryDark}
                 />
                 <Text style={[typography.caption, styles.draftText]}>
-                  Saved draft restored. Pick up where you left off.
+                  Saved {type} draft restored. Pick up where you left off.
                 </Text>
                 <Pressable
                   onPress={() => {
@@ -504,9 +582,14 @@ export function CreateReportScreen({
               showCharCount
               onChangeText={(value) => {
                 setTitle(value);
-                if (errors.title) setErrors((p) => ({ ...p, title: undefined }));
+                const sensitive = detectSensitiveInfo(value);
+                setErrors((p) => ({ ...p, title: sensitive }));
               }}
-              placeholder="e.g. Silver house keys with blue tag"
+              placeholder={
+                isFoundReport
+                  ? 'e.g. Set of house keys with green tag'
+                  : 'e.g. Silver house keys with blue tag'
+              }
               errorText={errors.title}
             />
 
@@ -519,17 +602,23 @@ export function CreateReportScreen({
               showCharCount
               onChangeText={(value) => {
                 setDescription(value);
-                if (errors.description)
-                  setErrors((p) => ({ ...p, description: undefined }));
+                const sensitive = detectSensitiveInfo(value);
+                setErrors((p) => ({ ...p, description: sensitive }));
               }}
-              placeholder="Brand, colour, size, or unique marks that help identify the item..."
+              placeholder={
+                isFoundReport
+                  ? 'Describe general colour/type—hold back 1 detail (e.g. name or engraving) for verification.'
+                  : 'Brand, colour, size, or unique marks that help identify the item...'
+              }
               errorText={errors.description}
             />
           </Card>
 
           <Card variant="elevated" style={styles.sectionCard}>
             <Text style={[typography.sectionTitle, styles.cardHeading]}>
-              2. When & Approximate Location
+              {isFoundReport
+                ? '2. Date & Location Found'
+                : '2. When & Approximate Location'}
             </Text>
 
             <View style={styles.quickDateRow}>
@@ -580,7 +669,11 @@ export function CreateReportScreen({
             </View>
 
             <FormField
-              label={type === 'lost' ? 'Date Lost (YYYY-MM-DD)' : 'Date Found (YYYY-MM-DD)'}
+              label={
+                isFoundReport
+                  ? 'Date Found (YYYY-MM-DD)'
+                  : 'Date Lost (YYYY-MM-DD)'
+              }
               required
               leftIcon="calendar-outline"
               value={dateOccurred}
@@ -638,15 +731,15 @@ export function CreateReportScreen({
             />
 
             <FormField
-              label="Approximate Location"
+              label={isFoundReport ? 'Location Found' : 'Approximate Location'}
               required
               leftIcon="location-outline"
               value={locationHint}
               maxLength={100}
               onChangeText={(value) => {
                 setLocationHint(value);
-                if (errors.locationHint)
-                  setErrors((p) => ({ ...p, locationHint: undefined }));
+                const sensitive = detectSensitiveInfo(value);
+                setErrors((p) => ({ ...p, locationHint: sensitive }));
               }}
               placeholder="e.g. Near Elm St bakery or north park bench"
               helperText="Use a street corner or landmark—never your exact house number."
@@ -659,7 +752,9 @@ export function CreateReportScreen({
               3. Item Photos (Optional)
             </Text>
             <Text style={[typography.caption, styles.sectionHelper]}>
-              Attach up to 3 clear photos. Avoid showing ID numbers or barcodes.
+              {isFoundReport
+                ? 'Cover or blur any card numbers, addresses, or ID photos before uploading (max 3).'
+                : 'Attach up to 3 clear photos. Avoid showing ID numbers or barcodes.'}
             </Text>
 
             <View style={styles.photoActionsRow}>
@@ -714,9 +809,71 @@ export function CreateReportScreen({
             ) : null}
           </Card>
 
+          {isFoundReport ? (
+            <Card variant="elevated" style={styles.sectionCard}>
+              <Text style={[typography.sectionTitle, styles.cardHeading]}>
+                4. Safe Storage & Pickup Instructions
+              </Text>
+
+              <Text style={[typography.label, styles.fieldLabel]}>
+                Safe Storage Status
+              </Text>
+              <View style={styles.contactOptions}>
+                {STORAGE_OPTIONS.map((option) => {
+                  const active = safeStorageStatus === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      onPress={() => setSafeStorageStatus(option.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: active }}
+                      style={[
+                        styles.contactOptionCard,
+                        active && styles.contactOptionActive,
+                      ]}
+                    >
+                      <AppIcon
+                        name={option.icon}
+                        size="sm"
+                        color={active ? colors.primary : colors.textMuted}
+                      />
+                      <View style={styles.contactTextCol}>
+                        <Text style={[typography.label, styles.contactLabel]}>
+                          {option.label}
+                        </Text>
+                        <Text style={[typography.caption, styles.contactHint]}>
+                          {option.subtitle}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <FormField
+                label="Pickup Instructions"
+                required
+                multiline
+                value={pickupInstructions}
+                maxLength={300}
+                showCharCount
+                onChangeText={(value) => {
+                  setPickupInstructions(value);
+                  const sensitive = detectSensitiveInfo(value);
+                  setErrors((p) => ({ ...p, pickupInstructions: sensitive }));
+                }}
+                placeholder="e.g. Meet at Central Library lobby after 5 PM; please confirm the keychain initials."
+                helperText="Include public meetup spot, available hours, and how the owner can verify ownership."
+                errorText={errors.pickupInstructions}
+              />
+            </Card>
+          ) : null}
+
           <Card variant="elevated" style={styles.sectionCard}>
             <Text style={[typography.sectionTitle, styles.cardHeading]}>
-              4. Contact Preference & Reward
+              {isFoundReport
+                ? '5. Preferred Contact Method'
+                : '4. Contact Preference & Reward'}
             </Text>
 
             <View style={styles.contactOptions}>
@@ -774,7 +931,7 @@ export function CreateReportScreen({
               }}
               placeholder={
                 contactPreference === 'phone_masked'
-                  ? 'e.g. Text after 5 PM at (555) 014-8820'
+                  ? 'e.g. Text after 5 PM via masked relay'
                   : contactPreference === 'community_desk'
                     ? 'e.g. Oakwood Park security kiosk'
                     : 'e.g. Active evenings on Findora messages'
@@ -782,49 +939,56 @@ export function CreateReportScreen({
               errorText={errors.contactHint}
             />
 
-            <View style={styles.switchRow}>
-              <View style={styles.switchTextCol}>
-                <Text style={[typography.bodyStrong, styles.switchTitle]}>
-                  Offer a Reward (Optional)
-                </Text>
-                <Text style={[typography.caption, styles.switchSubtitle]}>
-                  Add a thank-you reward for safe return
-                </Text>
-              </View>
-              <Switch
-                value={rewardOffered}
-                onValueChange={(value) => {
-                  setRewardOffered(value);
-                  if (!value && errors.rewardAmount) {
-                    setErrors((p) => ({ ...p, rewardAmount: undefined }));
-                  }
-                }}
-                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                thumbColor={rewardOffered ? colors.primary : colors.surface}
-              />
-            </View>
+            {!isFoundReport ? (
+              <>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchTextCol}>
+                    <Text style={[typography.bodyStrong, styles.switchTitle]}>
+                      Offer a Reward (Optional)
+                    </Text>
+                    <Text style={[typography.caption, styles.switchSubtitle]}>
+                      Add a thank-you reward for safe return
+                    </Text>
+                  </View>
+                  <Switch
+                    value={rewardOffered}
+                    onValueChange={(value) => {
+                      setRewardOffered(value);
+                      if (!value && errors.rewardAmount) {
+                        setErrors((p) => ({ ...p, rewardAmount: undefined }));
+                      }
+                    }}
+                    trackColor={{
+                      false: colors.border,
+                      true: colors.primaryLight,
+                    }}
+                    thumbColor={rewardOffered ? colors.primary : colors.surface}
+                  />
+                </View>
 
-            {rewardOffered ? (
-              <FormField
-                label="Reward Amount or Thank-You Note"
-                required
-                leftIcon="gift-outline"
-                value={rewardAmount}
-                maxLength={40}
-                onChangeText={(value) => {
-                  setRewardAmount(value);
-                  if (errors.rewardAmount)
-                    setErrors((p) => ({ ...p, rewardAmount: undefined }));
-                }}
-                placeholder="e.g. $25 or coffee voucher"
-                errorText={errors.rewardAmount}
-              />
+                {rewardOffered ? (
+                  <FormField
+                    label="Reward Amount or Thank-You Note"
+                    required
+                    leftIcon="gift-outline"
+                    value={rewardAmount}
+                    maxLength={40}
+                    onChangeText={(value) => {
+                      setRewardAmount(value);
+                      if (errors.rewardAmount)
+                        setErrors((p) => ({ ...p, rewardAmount: undefined }));
+                    }}
+                    placeholder="e.g. $25 or coffee voucher"
+                    errorText={errors.rewardAmount}
+                  />
+                ) : null}
+              </>
             ) : null}
           </Card>
 
           <Card variant="elevated" style={styles.sectionCard}>
             <Text style={[typography.sectionTitle, styles.cardHeading]}>
-              5. Privacy Settings
+              {isFoundReport ? '6. Privacy Settings' : '5. Privacy Settings'}
             </Text>
 
             <View style={styles.switchRow}>

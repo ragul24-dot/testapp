@@ -1,23 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ReportDraft } from './types';
+import { ReportDraft, ReportType } from './types';
 
-const DRAFT_KEY_PREFIX = 'findora_report_draft_v1_';
+const DRAFT_KEY_PREFIX = 'findora_report_draft_v2_';
 
-function getDraftKey(userId?: string): string {
-  return `${DRAFT_KEY_PREFIX}${userId ?? 'guest'}`;
+function getDraftKey(type: ReportType, userId?: string): string {
+  return `${DRAFT_KEY_PREFIX}${userId ?? 'guest'}_${type}`;
 }
 
 export async function saveReportDraft(
   draft: ReportDraft,
   userId?: string
 ): Promise<void> {
-  await AsyncStorage.setItem(getDraftKey(userId), JSON.stringify(draft));
+  await AsyncStorage.setItem(
+    getDraftKey(draft.type, userId),
+    JSON.stringify(draft)
+  );
 }
 
 export async function loadReportDraft(
+  type: ReportType,
   userId?: string
 ): Promise<ReportDraft | null> {
-  const raw = await AsyncStorage.getItem(getDraftKey(userId));
+  const raw = await AsyncStorage.getItem(getDraftKey(type, userId));
   if (!raw) {
     return null;
   }
@@ -28,6 +32,9 @@ export async function loadReportDraft(
   }
 }
 
-export async function clearReportDraft(userId?: string): Promise<void> {
-  await AsyncStorage.removeItem(getDraftKey(userId));
+export async function clearReportDraft(
+  type: ReportType,
+  userId?: string
+): Promise<void> {
+  await AsyncStorage.removeItem(getDraftKey(type, userId));
 }
