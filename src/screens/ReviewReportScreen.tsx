@@ -137,6 +137,9 @@ export function ReviewReportScreen({
             />
             <Text style={[typography.body, styles.metaText]}>
               {draft.neighbourhood} · {draft.locationHint}
+              {draft.approxCoordinates
+                ? ` (~${draft.approxCoordinates.radiusMeters}m area)`
+                : ''}
             </Text>
           </View>
 

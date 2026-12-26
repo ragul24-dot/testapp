@@ -19,12 +19,14 @@ import {
   Card,
   FormField,
   ImageUploadSection,
+  LocationPickerSection,
   SafetyBanner,
   ScreenContainer,
 } from '../components';
 import { REPORT_CATEGORIES } from '../constants/categories';
 import { useAuth } from '../features/auth/AuthContext';
 import { ReportImageAttachment } from '../features/reports/imageUploadService';
+import { sanitizePublicLocationHint } from '../features/reports/locationService';
 import {
   clearReportDraft,
   loadReportDraft,
@@ -38,8 +40,10 @@ import {
   validateReportInput,
 } from '../features/reports/reportValidation';
 import {
+  ApproxCoordinates,
   ContactPreference,
   CreateReportInput,
+  LocationSource,
   ReportCategory,
   ReportPrivacySettings,
   ReportType,
@@ -133,6 +137,10 @@ export function CreateReportScreen({
     user?.neighbourhood ?? ''
   );
   const [locationHint, setLocationHint] = useState('');
+  const [locationSource, setLocationSource] = useState<LocationSource>('manual');
+  const [approxCoordinates, setApproxCoordinates] = useState<
+    ApproxCoordinates | undefined
+  >(undefined);
   const [contactPreference, setContactPreference] =
     useState<ContactPreference>('in_app_message');
   const [contactHint, setContactHint] = useState('');
@@ -177,7 +185,12 @@ export function CreateReportScreen({
       title,
       description,
       neighbourhood,
-      locationHint,
+      locationHint: sanitizePublicLocationHint(
+        locationHint,
+        privacySettings.hideExactAddress
+      ) || locationHint,
+      locationSource,
+      approxCoordinates,
       dateOccurred,
       timeOfDay,
       reporterName: user?.fullName ?? 'Neighbour',
@@ -197,6 +210,8 @@ export function CreateReportScreen({
     description,
     neighbourhood,
     locationHint,
+    locationSource,
+    approxCoordinates,
     dateOccurred,
     timeOfDay,
     user?.fullName,
@@ -234,6 +249,8 @@ export function CreateReportScreen({
         setTimeOfDay(saved.timeOfDay ?? 'morning');
         setNeighbourhood(saved.neighbourhood || user?.neighbourhood || '');
         setLocationHint(saved.locationHint);
+        setLocationSource(saved.locationSource ?? 'manual');
+        setApproxCoordinates(saved.approxCoordinates);
         setContactPreference(saved.contactPreference ?? 'in_app_message');
         setContactHint(saved.contactHint);
         setImageAttachments(
@@ -263,6 +280,8 @@ export function CreateReportScreen({
         setTimeOfDay('morning');
         setNeighbourhood(user?.neighbourhood ?? '');
         setLocationHint('');
+        setLocationSource('manual');
+        setApproxCoordinates(undefined);
         setContactPreference('in_app_message');
         setContactHint('');
         setImageAttachments([]);
@@ -338,6 +357,8 @@ export function CreateReportScreen({
     setTimeOfDay('morning');
     setNeighbourhood(user?.neighbourhood ?? '');
     setLocationHint('');
+    setLocationSource('manual');
+    setApproxCoordinates(undefined);
     setContactPreference('in_app_message');
     setContactHint('');
     setImageAttachments([]);
@@ -680,35 +701,38 @@ export function CreateReportScreen({
               })}
             </View>
 
-            <FormField
-              label="Neighbourhood"
-              required
-              leftIcon="map-outline"
-              value={neighbourhood}
-              maxLength={60}
-              onChangeText={(value) => {
+            <LocationPickerSection
+              neighbourhood={neighbourhood}
+              locationHint={locationHint}
+              locationLabel={isFoundReport ? 'Location Found' : 'Approximate Location'}
+              locationSource={locationSource}
+              approxCoordinates={approxCoordinates}
+              hideExactAddress={privacySettings.hideExactAddress}
+              neighbourhoodError={errors.neighbourhood}
+              locationHintError={errors.locationHint}
+              onChangeNeighbourhood={(value) => {
                 setNeighbourhood(value);
+                setLocationSource('manual');
                 if (errors.neighbourhood)
                   setErrors((p) => ({ ...p, neighbourhood: undefined }));
               }}
-              placeholder="e.g. Oakwood Park"
-              errorText={errors.neighbourhood}
-            />
-
-            <FormField
-              label={isFoundReport ? 'Location Found' : 'Approximate Location'}
-              required
-              leftIcon="location-outline"
-              value={locationHint}
-              maxLength={100}
-              onChangeText={(value) => {
+              onChangeLocationHint={(value) => {
                 setLocationHint(value);
+                setLocationSource('manual');
                 const sensitive = detectSensitiveInfo(value);
                 setErrors((p) => ({ ...p, locationHint: sensitive }));
               }}
-              placeholder="e.g. Near Elm St bakery or north park bench"
-              helperText="Use a street corner or landmark—never your exact house number."
-              errorText={errors.locationHint}
+              onLocationResolved={(payload) => {
+                setNeighbourhood(payload.neighbourhood);
+                setLocationHint(payload.locationHint);
+                setLocationSource(payload.locationSource);
+                setApproxCoordinates(payload.approxCoordinates);
+                setErrors((p) => ({
+                  ...p,
+                  neighbourhood: undefined,
+                  locationHint: undefined,
+                }));
+              }}
             />
           </Card>
 

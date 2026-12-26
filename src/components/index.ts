@@ -12,6 +12,7 @@ export type { FeedFilter } from './FilterChips';
 export { FormField } from './FormField';
 export { ImageUploadSection } from './ImageUploadSection';
 export { FeedSkeleton, LoadingState, SkeletonCard } from './LoadingState';
+export { LocationPickerSection } from './LocationPickerSection';
 export { PhotoGallery } from './PhotoGallery';
 export { ReportCard } from './ReportCard';
 export { SafetyBanner } from './SafetyBanner';

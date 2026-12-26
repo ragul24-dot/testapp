@@ -95,6 +95,9 @@ export function ReportDetailScreen({
           <AppIcon name="location-outline" size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
             {report.neighbourhood} · {report.locationHint}
+            {report.approxCoordinates
+              ? ` (~${report.approxCoordinates.radiusMeters}m approximate zone)`
+              : ''}
           </Text>
         </View>
         <View style={styles.infoRow}>

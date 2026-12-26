@@ -23,6 +23,14 @@ export type SafeStorageStatus =
   | 'community_desk'
   | 'police_station';
 
+export type LocationSource = 'map' | 'gps' | 'manual';
+
+export interface ApproxCoordinates {
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+}
+
 export interface ReportPrivacySettings {
   hideExactAddress: boolean;
   showReporterName: boolean;
@@ -38,6 +46,8 @@ export interface LostFoundReport {
   description: string;
   neighbourhood: string;
   locationHint: string;
+  locationSource?: LocationSource;
+  approxCoordinates?: ApproxCoordinates;
   dateOccurred: string; // YYYY-MM-DD
   timeOfDay?: TimeOfDay;
   reportedAt: string; // ISO-8601 UTC timestamp
@@ -59,6 +69,8 @@ export interface CreateReportInput {
   description: string;
   neighbourhood: string;
   locationHint: string;
+  locationSource?: LocationSource;
+  approxCoordinates?: ApproxCoordinates;
   dateOccurred: string;
   timeOfDay?: TimeOfDay;
   reporterName: string;

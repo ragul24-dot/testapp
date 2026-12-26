@@ -1,4 +1,8 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
+import {
+  fuzzCoordinates,
+  sanitizePublicLocationHint,
+} from './locationService';
 import { INITIAL_REPORTS } from './mockReports';
 import { CreateReportInput, LostFoundReport } from './types';
 
@@ -18,8 +22,27 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       reports,
       addReport: (input: CreateReportInput) => {
+        const hideExactAddress = input.privacySettings?.hideExactAddress ?? true;
+        const safeLocationHint = sanitizePublicLocationHint(
+          input.locationHint,
+          hideExactAddress
+        );
+        const safeCoords = input.approxCoordinates
+          ? fuzzCoordinates(
+              input.approxCoordinates.latitude,
+              input.approxCoordinates.longitude,
+              input.approxCoordinates.radiusMeters
+            )
+          : undefined;
+
         const newReport: LostFoundReport = {
           ...input,
+          locationHint: safeLocationHint || 'Nearby neighbourhood area',
+          approxCoordinates: safeCoords,
+          privacySettings: {
+            ...input.privacySettings,
+            hideExactAddress,
+          },
           id: `rep-${Date.now()}`,
           status: 'open',
           reportedAt: new Date().toISOString(),
