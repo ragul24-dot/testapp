@@ -18,6 +18,8 @@ interface AuthContextValue {
   signUp: (input: SignUpInput) => Promise<boolean>;
   login: (input: LoginInput) => Promise<boolean>;
   completeOnboarding: (neighbourhood?: string) => Promise<void>;
+  skipOnboarding: () => Promise<void>;
+  replayOnboarding: () => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -123,6 +125,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
+  const skipOnboarding = useCallback(async (): Promise<void> => {
+    await completeOnboarding();
+  }, [completeOnboarding]);
+
+  const replayOnboarding = useCallback(async (): Promise<void> => {
+    if (!user) {
+      return;
+    }
+    const updatedUser = await authService.resetOnboarding(user.id);
+    setUser(updatedUser);
+  }, [user]);
+
   const logout = useCallback(async (): Promise<void> => {
     setIsAuthenticating(true);
     setAuthError(null);
@@ -149,6 +163,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUp,
       login,
       completeOnboarding,
+      skipOnboarding,
+      replayOnboarding,
       logout,
       clearError,
     }),
@@ -161,6 +177,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUp,
       login,
       completeOnboarding,
+      skipOnboarding,
+      replayOnboarding,
       logout,
       clearError,
     ]

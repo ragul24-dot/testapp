@@ -1,5 +1,9 @@
 import * as Crypto from 'expo-crypto';
 import {
+  loadOnboardingCompleted,
+  saveOnboardingCompleted,
+} from '../onboarding/onboardingStorage';
+import {
   deleteSecureItem,
   getSecureItem,
   setSecureItem,
@@ -111,6 +115,7 @@ export const authService = {
 
     accounts.push({ user, salt, passwordHash });
     await writeAccounts(accounts);
+    await saveOnboardingCompleted(user.id, false);
 
     const session = await createSession(user.id);
     return { user, session };
@@ -136,8 +141,17 @@ export const authService = {
       throw new AuthServiceError('Invalid email or password.');
     }
 
-    const session = await createSession(account.user.id);
-    return { user: account.user, session };
+    const onboardingDone =
+      account.user.hasCompletedOnboarding ||
+      (await loadOnboardingCompleted(account.user.id));
+
+    const hydratedUser: AuthUser = {
+      ...account.user,
+      hasCompletedOnboarding: onboardingDone,
+    };
+
+    const session = await createSession(hydratedUser.id);
+    return { user: hydratedUser, session };
   },
 
   async restoreSession(): Promise<{
@@ -170,14 +184,24 @@ export const authService = {
       return null;
     }
 
-    return { user: match.user, session };
+    const onboardingDone =
+      match.user.hasCompletedOnboarding ||
+      (await loadOnboardingCompleted(match.user.id));
+
+    return {
+      user: {
+        ...match.user,
+        hasCompletedOnboarding: onboardingDone,
+      },
+      session,
+    };
   },
 
   async completeOnboarding(
     userId: string,
     neighbourhood?: string
   ): Promise<AuthUser> {
-    await delay(250);
+    await delay(200);
 
     const accounts = await readAccounts();
     const index = accounts.findIndex((record) => record.user.id === userId);
@@ -199,6 +223,29 @@ export const authService = {
       user: updatedUser,
     };
     await writeAccounts(accounts);
+    await saveOnboardingCompleted(userId, true);
+
+    return updatedUser;
+  },
+
+  async resetOnboarding(userId: string): Promise<AuthUser> {
+    const accounts = await readAccounts();
+    const index = accounts.findIndex((record) => record.user.id === userId);
+    if (index === -1) {
+      throw new AuthServiceError('Unable to locate user profile.');
+    }
+
+    const updatedUser: AuthUser = {
+      ...accounts[index].user,
+      hasCompletedOnboarding: false,
+    };
+
+    accounts[index] = {
+      ...accounts[index],
+      user: updatedUser,
+    };
+    await writeAccounts(accounts);
+    await saveOnboardingCompleted(userId, false);
 
     return updatedUser;
   },

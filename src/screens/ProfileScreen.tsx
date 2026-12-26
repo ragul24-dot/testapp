@@ -21,7 +21,7 @@ type ProfileScreenProps = CompositeScreenProps<
 >;
 
 export function ProfileScreen({ navigation }: ProfileScreenProps) {
-  const { user, logout, isAuthenticating } = useAuth();
+  const { user, logout, replayOnboarding, isAuthenticating } = useAuth();
   const { reports } = useReports();
 
   const totalCount = reports.length;
@@ -87,6 +87,15 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
           title="Secure Session Active"
           description="Your Findora session is encrypted on-device. Log out anytime when switching devices."
           tone="trust"
+        />
+
+        <Button
+          label="Replay Onboarding Tour"
+          leftIcon="compass-outline"
+          variant="secondary"
+          onPress={() => {
+            void replayOnboarding();
+          }}
         />
 
         <Button

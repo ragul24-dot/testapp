@@ -1,199 +1,323 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  FlatList,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import {
   AppIcon,
-  AppIconName,
   Button,
   Card,
-  FormField,
   SafetyBanner,
   ScreenContainer,
 } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
-import { validateNeighbourhood } from '../features/auth/validation';
+import {
+  ONBOARDING_SLIDES,
+  OnboardingSlide,
+} from '../features/onboarding/onboardingSlides';
 import { colors, radius, spacing, typography } from '../theme';
 
-interface OnboardingStep {
-  title: string;
-  description: string;
-  icon: AppIconName;
-  highlight: string;
-}
-
-const ONBOARDING_STEPS: OnboardingStep[] = [
-  {
-    title: 'Report Lost & Found Fast',
-    description:
-      'Post clear descriptions and landmarks in seconds so neighbours walking nearby can spot missing pets, keys, or wallets.',
-    icon: 'megaphone-outline',
-    highlight: 'Mobile-first posting designed for quick updates on the go.',
-  },
-  {
-    title: 'Built Around Neighbourhood Safety',
-    description:
-      'Findora uses approximate landmarks instead of exact home street numbers and encourages public meetup spots.',
-    icon: 'shield-checkmark-outline',
-    highlight: 'Privacy-first design keeps personal addresses protected.',
-  },
-  {
-    title: 'Confirm Your Home Zone',
-    description:
-      'Set your default neighbourhood so your feed stays focused on the streets and parks closest to you.',
-    icon: 'compass-outline',
-    highlight: 'You can update your neighbourhood anytime from your profile.',
-  },
-];
-
 export function OnboardingScreen() {
-  const { user, completeOnboarding, isAuthenticating } = useAuth();
-  const [stepIndex, setStepIndex] = useState(0);
-  const [neighbourhood, setNeighbourhood] = useState(
-    user?.neighbourhood ?? ''
-  );
-  const [neighbourhoodError, setNeighbourhoodError] = useState<
-    string | undefined
-  >();
+  const { user, completeOnboarding, skipOnboarding, isAuthenticating } =
+    useAuth();
+  const { width } = useWindowDimensions();
+  const listRef = useRef<FlatList<OnboardingSlide>>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  const currentStep = ONBOARDING_STEPS[stepIndex];
-  const isLastStep = stepIndex === ONBOARDING_STEPS.length - 1;
+  const totalSteps = ONBOARDING_SLIDES.length;
+  const isLastStep = activeIndex === totalSteps - 1;
+  const progressPercent = ((activeIndex + 1) / totalSteps) * 100;
 
-  const handleFinish = async () => {
-    const error = validateNeighbourhood(neighbourhood);
-    if (error) {
-      setNeighbourhoodError(error);
+  const goToStep = (index: number) => {
+    const clamped = Math.max(0, Math.min(totalSteps - 1, index));
+    setActiveIndex(clamped);
+    listRef.current?.scrollToIndex({ index: clamped, animated: true });
+  };
+
+  const handleMomentumScrollEnd = (
+    event: NativeSyntheticEvent<NativeScrollEvent>
+  ) => {
+    if (width <= 0) {
       return;
     }
-    await completeOnboarding(neighbourhood);
+    const nextIndex = Math.round(event.nativeEvent.contentOffset.x / width);
+    if (nextIndex >= 0 && nextIndex < totalSteps) {
+      setActiveIndex(nextIndex);
+    }
+  };
+
+  const handleContinue = () => {
+    if (!isLastStep) {
+      goToStep(activeIndex + 1);
+      return;
+    }
+    void completeOnboarding();
+  };
+
+  const handleSkip = () => {
+    void skipOnboarding();
   };
 
   return (
     <ScreenContainer>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.topBar}>
-          <Text style={[typography.label, styles.stepCounter]}>
-            Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
-          </Text>
-          {!isLastStep ? (
-            <Button
-              label="Skip"
-              variant="ghost"
-              size="sm"
-              fullWidth={false}
-              onPress={() => setStepIndex(ONBOARDING_STEPS.length - 1)}
-            />
-          ) : null}
-        </View>
-
-        <View style={styles.dotsRow}>
-          {ONBOARDING_STEPS.map((step, index) => (
-            <View
-              key={step.title}
-              style={[
-                styles.dot,
-                index === stepIndex ? styles.dotActive : styles.dotInactive,
-              ]}
-            />
-          ))}
-        </View>
-
-        <Card variant="elevated" style={styles.heroCard}>
-          <View style={styles.iconCircle}>
-            <AppIcon
-              name={currentStep.icon}
-              size="xl"
-              color={colors.primary}
-            />
-          </View>
-
-          <Text style={[typography.screenTitle, styles.heroTitle]}>
-            {currentStep.title}
-          </Text>
-          <Text style={[typography.body, styles.heroDescription]}>
-            {currentStep.description}
-          </Text>
-
-          <SafetyBanner
-            title={`Welcome, ${user?.fullName ?? 'Neighbour'}`}
-            description={currentStep.highlight}
-            tone="trust"
-          />
-
-          {isLastStep ? (
-            <View style={styles.zoneInput}>
-              <FormField
-                label="Default Neighbourhood"
-                required
-                leftIcon="location-outline"
-                value={neighbourhood}
-                maxLength={60}
-                onChangeText={(value) => {
-                  setNeighbourhood(value);
-                  if (neighbourhoodError) setNeighbourhoodError(undefined);
-                }}
-                placeholder="e.g. Oakwood Park"
-                errorText={neighbourhoodError}
-              />
-            </View>
-          ) : null}
-        </Card>
-
-        <View style={styles.actionsRow}>
-          {stepIndex > 0 ? (
-            <View style={styles.actionHalf}>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerTopRow}>
+            <Text style={[typography.label, styles.stepLabel]}>
+              Step {activeIndex + 1} of {totalSteps}
+            </Text>
+            {!isLastStep ? (
               <Button
-                label="Back"
-                variant="outline"
-                onPress={() => setStepIndex((prev) => prev - 1)}
-              />
-            </View>
-          ) : null}
-
-          <View style={styles.actionFlex}>
-            {isLastStep ? (
-              <Button
-                label="Enter Findora"
-                rightIcon="arrow-forward-outline"
-                loading={isAuthenticating}
-                onPress={handleFinish}
+                label="Skip"
+                variant="ghost"
+                size="sm"
+                fullWidth={false}
+                disabled={isAuthenticating}
+                onPress={handleSkip}
+                accessibilityHint="Skips onboarding and opens the Findora feed"
               />
             ) : (
-              <Button
-                label="Next"
-                rightIcon="arrow-forward-outline"
-                onPress={() => setStepIndex((prev) => prev + 1)}
-              />
+              <View style={styles.skipPlaceholder} />
             )}
           </View>
+
+          <View
+            style={styles.progressTrack}
+            accessibilityRole="progressbar"
+            accessibilityValue={{
+              min: 1,
+              max: totalSteps,
+              now: activeIndex + 1,
+            }}
+          >
+            <View
+              style={[styles.progressFill, { width: `${progressPercent}%` }]}
+            />
+          </View>
         </View>
-      </ScrollView>
+
+        <FlatList
+          ref={listRef}
+          data={ONBOARDING_SLIDES}
+          keyExtractor={(item) => item.id}
+          horizontal
+          pagingEnabled
+          bounces={false}
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={handleMomentumScrollEnd}
+          getItemLayout={(_, index) => ({
+            length: width,
+            offset: width * index,
+            index,
+          })}
+          renderItem={({ item }) => (
+            <View style={[styles.slideWrapper, { width }]}>
+              <Card variant="elevated" style={styles.slideCard}>
+                <View style={styles.accentPill}>
+                  <Text style={[typography.caption, styles.accentText]}>
+                    {item.accentLabel}
+                  </Text>
+                </View>
+
+                <View style={styles.iconCircle}>
+                  <AppIcon name={item.icon} size="xl" color={colors.primary} />
+                </View>
+
+                <Text style={[typography.screenTitle, styles.slideTitle]}>
+                  {item.title}
+                </Text>
+                <Text style={[typography.label, styles.slideSubtitle]}>
+                  {item.subtitle}
+                </Text>
+                <Text style={[typography.body, styles.slideDescription]}>
+                  {item.description}
+                </Text>
+
+                <View style={styles.bulletsList}>
+                  {item.bullets.map((bullet) => (
+                    <View key={bullet} style={styles.bulletRow}>
+                      <AppIcon
+                        name="checkmark-circle"
+                        size="sm"
+                        color={colors.primary}
+                      />
+                      <Text style={[typography.body, styles.bulletText]}>
+                        {bullet}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+
+                {item.id === 'recover' ? (
+                  <SafetyBanner
+                    title={`Ready for ${user?.neighbourhood ?? 'your neighbourhood'}`}
+                    description="You can review these safety tips or replay this tour anytime from your Profile."
+                    tone="trust"
+                  />
+                ) : null}
+              </Card>
+            </View>
+          )}
+        />
+
+        <View style={styles.footer}>
+          <View style={styles.dotsRow}>
+            {ONBOARDING_SLIDES.map((slide, index) => {
+              const active = index === activeIndex;
+              return (
+                <Pressable
+                  key={slide.id}
+                  onPress={() => goToStep(index)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Go to step ${index + 1}: ${slide.title}`}
+                  style={[
+                    styles.dot,
+                    active ? styles.dotActive : styles.dotInactive,
+                  ]}
+                />
+              );
+            })}
+          </View>
+
+          <View style={styles.actionsRow}>
+            {activeIndex > 0 ? (
+              <View style={styles.backWrapper}>
+                <Button
+                  label="Back"
+                  variant="outline"
+                  disabled={isAuthenticating}
+                  onPress={() => goToStep(activeIndex - 1)}
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.continueWrapper}>
+              <Button
+                label={isLastStep ? 'Get Started' : 'Continue'}
+                rightIcon={
+                  isLastStep
+                    ? 'checkmark-circle-outline'
+                    : 'arrow-forward-outline'
+                }
+                loading={isAuthenticating}
+                onPress={handleContinue}
+              />
+            </View>
+          </View>
+        </View>
+      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    flexGrow: 1,
-    padding: spacing.lg,
-    gap: spacing.lg,
-    justifyContent: 'center',
+  container: {
+    flex: 1,
   },
-  topBar: {
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    gap: spacing.sm,
+  },
+  headerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     minHeight: 44,
   },
-  stepCounter: {
+  stepLabel: {
     color: colors.textMuted,
+  },
+  skipPlaceholder: {
+    width: 56,
+    height: 44,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.borderSubtle,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+  },
+  slideWrapper: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    justifyContent: 'center',
+  },
+  slideCard: {
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  accentPill: {
+    alignSelf: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  accentText: {
+    color: colors.primaryDark,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  iconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  slideTitle: {
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  slideSubtitle: {
+    color: colors.primary,
+    textAlign: 'center',
+  },
+  slideDescription: {
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  bulletsList: {
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  bulletText: {
+    color: colors.textSecondary,
+    flex: 1,
+  },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+    gap: spacing.md,
   },
   dotsRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
     justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   dot: {
     height: 8,
@@ -207,39 +331,14 @@ const styles = StyleSheet.create({
     width: 8,
     backgroundColor: colors.border,
   },
-  heroCard: {
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  iconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: spacing.xs,
-  },
-  heroTitle: {
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  heroDescription: {
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  zoneInput: {
-    marginTop: spacing.xs,
-  },
   actionsRow: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  actionHalf: {
+  backWrapper: {
     flex: 1,
   },
-  actionFlex: {
+  continueWrapper: {
     flex: 2,
   },
 });
