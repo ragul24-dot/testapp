@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,17 +16,27 @@ import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   AppIcon,
+  Button,
   Card,
   CategoryFilter,
   CategoryFilterChips,
   EmptyState,
   FeedFilter,
+  FeedFilterModal,
   FeedSkeleton,
   FilterChips,
   ReportCard,
+  RetryState,
   ScreenContainer,
 } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
+import {
+  DateRangeFilter,
+  DistanceFilter,
+  filterAndMeasureReports,
+  getReferenceCoordsForNeighbourhood,
+  NEIGHBOURHOOD_REFERENCE_COORDS,
+} from '../features/reports/feedFilters';
 import { useReports } from '../features/reports/ReportsContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
@@ -34,72 +46,142 @@ type FeedScreenProps = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
+const PAGE_SIZE = 5;
+
+const DATE_LABELS: Record<DateRangeFilter, string> = {
+  all: 'Anytime',
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+};
+
 export function FeedScreen({ navigation }: FeedScreenProps) {
   const { user } = useAuth();
-  const { reports } = useReports();
+  const { reports, isLoading, feedError, refreshFeed, retryFeed } = useReports();
   const { width } = useWindowDimensions();
 
   const [statusFilter, setStatusFilter] = useState<FeedFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>('all');
+  const [distanceKm, setDistanceKm] = useState<DistanceFilter>('all');
+  const [neighbourhoodFilter, setNeighbourhoodFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const isCompactScreen = width < 360;
   const firstName = user?.fullName?.split(' ')[0] ?? 'Neighbour';
   const currentNeighbourhood = user?.neighbourhood ?? 'Oakwood Park';
+  const userCoords = useMemo(
+    () => getReferenceCoordsForNeighbourhood(currentNeighbourhood),
+    [currentNeighbourhood]
+  );
+
+  const neighbourhoodOptions = useMemo(() => {
+    const unique = new Set<string>(Object.keys(NEIGHBOURHOOD_REFERENCE_COORDS));
+    if (currentNeighbourhood) {
+      unique.add(currentNeighbourhood);
+    }
+    for (const item of reports) {
+      if (item.neighbourhood) {
+        unique.add(item.neighbourhood);
+      }
+    }
+    return Array.from(unique);
+  }, [reports, currentNeighbourhood]);
 
   const openCount = useMemo(
     () => reports.filter((item) => item.status === 'open').length,
     [reports]
   );
 
-  const filteredReports = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+  const filteredReports = useMemo(
+    () =>
+      filterAndMeasureReports(
+        reports,
+        {
+          status: statusFilter,
+          category: categoryFilter,
+          dateRange,
+          distanceKm,
+          neighbourhood: neighbourhoodFilter,
+          searchQuery,
+        },
+        userCoords
+      ),
+    [
+      reports,
+      statusFilter,
+      categoryFilter,
+      dateRange,
+      distanceKm,
+      neighbourhoodFilter,
+      searchQuery,
+      userCoords,
+    ]
+  );
 
-    return reports.filter((report) => {
-      const matchesStatus =
-        statusFilter === 'all'
-          ? true
-          : statusFilter === 'resolved'
-            ? report.status === 'resolved'
-            : report.type === statusFilter && report.status === 'open';
+  // Reset pagination when filter criteria change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [
+    statusFilter,
+    categoryFilter,
+    dateRange,
+    distanceKm,
+    neighbourhoodFilter,
+    searchQuery,
+  ]);
 
-      if (!matchesStatus) {
-        return false;
-      }
+  const paginatedReports = useMemo(
+    () => filteredReports.slice(0, visibleCount),
+    [filteredReports, visibleCount]
+  );
 
-      if (categoryFilter !== 'all' && report.category !== categoryFilter) {
-        return false;
-      }
+  const hasMore = paginatedReports.length < filteredReports.length;
 
-      if (!query) {
-        return true;
-      }
+  const handleLoadMore = useCallback(() => {
+    if (!hasMore || isLoadingMore || isLoading) {
+      return;
+    }
+    setIsLoadingMore(true);
+    setTimeout(() => {
+      setVisibleCount((prev) => prev + PAGE_SIZE);
+      setIsLoadingMore(false);
+    }, 300);
+  }, [hasMore, isLoadingMore, isLoading]);
 
-      return (
-        report.title.toLowerCase().includes(query) ||
-        report.description.toLowerCase().includes(query) ||
-        report.neighbourhood.toLowerCase().includes(query) ||
-        report.locationHint.toLowerCase().includes(query)
-      );
-    });
-  }, [reports, statusFilter, categoryFilter, searchQuery]);
-
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 550);
+    setVisibleCount(PAGE_SIZE);
+    await refreshFeed();
+    setIsRefreshing(false);
   };
 
   const resetAllFilters = () => {
     setStatusFilter('all');
     setCategoryFilter('all');
+    setDateRange('all');
+    setDistanceKm('all');
+    setNeighbourhoodFilter('all');
     setSearchQuery('');
   };
+
+  const advancedFilterCount =
+    (dateRange !== 'all' ? 1 : 0) +
+    (distanceKm !== 'all' ? 1 : 0) +
+    (neighbourhoodFilter !== 'all' ? 1 : 0);
 
   const hasActiveFilters =
     statusFilter !== 'all' ||
     categoryFilter !== 'all' ||
+    advancedFilterCount > 0 ||
     searchQuery.trim().length > 0;
+
+  const showSkeleton = (isLoading && reports.length === 0) || isRefreshing;
 
   const dashboardHeader = (
     <View style={styles.dashboardTop}>
@@ -161,7 +243,11 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
           style={
             isCompactScreen
               ? { ...styles.quickActionCard, ...styles.lostCard }
-              : { ...styles.quickActionCard, ...styles.quickActionHalf, ...styles.lostCard }
+              : {
+                  ...styles.quickActionCard,
+                  ...styles.quickActionHalf,
+                  ...styles.lostCard,
+                }
           }
         >
           <View style={[styles.quickIconCircle, styles.lostIconCircle]}>
@@ -185,7 +271,11 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
           style={
             isCompactScreen
               ? { ...styles.quickActionCard, ...styles.foundCard }
-              : { ...styles.quickActionCard, ...styles.quickActionHalf, ...styles.foundCard }
+              : {
+                  ...styles.quickActionCard,
+                  ...styles.quickActionHalf,
+                  ...styles.foundCard,
+                }
           }
         >
           <View style={[styles.quickIconCircle, styles.foundIconCircle]}>
@@ -200,27 +290,60 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
         </Card>
       </View>
 
-      <View style={styles.searchWrapper}>
-        <AppIcon name="search-outline" size="sm" color={colors.textMuted} />
-        <TextInput
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Search nearby items, streets, or landmarks..."
-          placeholderTextColor={colors.textMuted}
-          style={styles.searchInput}
-          returnKeyType="search"
-          accessibilityLabel="Search nearby reports"
-        />
-        {searchQuery.length > 0 ? (
-          <Pressable
-            onPress={() => setSearchQuery('')}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
+      <View style={styles.searchRow}>
+        <View style={styles.searchWrapper}>
+          <AppIcon name="search-outline" size="sm" color={colors.textMuted} />
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search items, streets, or landmarks..."
+            placeholderTextColor={colors.textMuted}
+            style={styles.searchInput}
+            returnKeyType="search"
+            accessibilityLabel="Search nearby reports"
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable
+              onPress={() => setSearchQuery('')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
+              <AppIcon name="close-circle" size="sm" color={colors.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Pressable
+          onPress={() => setIsFilterModalOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Open date, distance, and neighbourhood filters"
+          style={({ pressed }) => [
+            styles.filterButton,
+            advancedFilterCount > 0 && styles.filterButtonActive,
+            pressed && styles.notificationPressed,
+          ]}
+        >
+          <AppIcon
+            name="options-outline"
+            size="sm"
+            color={
+              advancedFilterCount > 0
+                ? colors.textOnPrimary
+                : colors.textPrimary
+            }
+          />
+          <Text
+            style={[
+              typography.label,
+              advancedFilterCount > 0
+                ? styles.filterBtnTextActive
+                : styles.filterBtnText,
+            ]}
           >
-            <AppIcon name="close-circle" size="sm" color={colors.textMuted} />
-          </Pressable>
-        ) : null}
+            {advancedFilterCount > 0 ? `Filters (${advancedFilterCount})` : 'Filter'}
+          </Text>
+        </Pressable>
       </View>
 
       <View style={styles.filtersSection}>
@@ -231,6 +354,45 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
             onSelect={setCategoryFilter}
           />
         </View>
+
+        {advancedFilterCount > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.activeTagsRow}
+          >
+            {dateRange !== 'all' ? (
+              <Pressable
+                onPress={() => setDateRange('all')}
+                style={styles.activeTag}
+              >
+                <Text style={[typography.caption, styles.activeTagText]}>
+                  Date: {DATE_LABELS[dateRange]} ×
+                </Text>
+              </Pressable>
+            ) : null}
+            {distanceKm !== 'all' ? (
+              <Pressable
+                onPress={() => setDistanceKm('all')}
+                style={styles.activeTag}
+              >
+                <Text style={[typography.caption, styles.activeTagText]}>
+                  Within {distanceKm} km ×
+                </Text>
+              </Pressable>
+            ) : null}
+            {neighbourhoodFilter !== 'all' ? (
+              <Pressable
+                onPress={() => setNeighbourhoodFilter('all')}
+                style={styles.activeTag}
+              >
+                <Text style={[typography.caption, styles.activeTagText]}>
+                  {neighbourhoodFilter} ×
+                </Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
+        ) : null}
       </View>
 
       <View style={styles.sectionHeader}>
@@ -243,45 +405,101 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
             hitSlop={8}
             accessibilityRole="button"
           >
-            <Text style={[typography.label, styles.resetLink]}>Reset</Text>
+            <Text style={[typography.label, styles.resetLink]}>Reset all</Text>
           </Pressable>
         ) : (
           <Text style={[typography.caption, styles.resultCount]}>
-            {filteredReports.length} shown
+            {paginatedReports.length} of {filteredReports.length}
           </Text>
         )}
       </View>
     </View>
   );
 
+  const feedFooter = () => {
+    if (showSkeleton || feedError || paginatedReports.length === 0) {
+      return null;
+    }
+
+    if (isLoadingMore) {
+      return (
+        <View style={styles.footerLoader}>
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={[typography.caption, styles.footerText]}>
+            Loading more nearby reports...
+          </Text>
+        </View>
+      );
+    }
+
+    if (hasMore) {
+      return (
+        <View style={styles.footerAction}>
+          <Button
+            label={`Load More (${filteredReports.length - paginatedReports.length} remaining)`}
+            variant="outline"
+            size="sm"
+            onPress={handleLoadMore}
+          />
+        </View>
+      );
+    }
+
+    return (
+      <Text style={[typography.caption, styles.endOfFeedText]}>
+        You&apos;re caught up · Showing all {filteredReports.length} nearby{' '}
+        {filteredReports.length === 1 ? 'report' : 'reports'}
+      </Text>
+    );
+  };
+
   return (
     <ScreenContainer>
       <View style={styles.responsiveShell}>
-        {isRefreshing ? (
+        {showSkeleton ? (
           <View style={styles.listContent}>
             {dashboardHeader}
             <FeedSkeleton count={3} />
           </View>
+        ) : feedError ? (
+          <View style={styles.listContent}>
+            {dashboardHeader}
+            <RetryState
+              message={feedError}
+              isRetrying={isLoading}
+              onRetry={() => {
+                void retryFeed();
+              }}
+            />
+          </View>
         ) : (
           <FlatList
-            data={filteredReports}
-            keyExtractor={(item) => item.id}
+            data={paginatedReports}
+            keyExtractor={(item) => item.report.id}
             ListHeaderComponent={dashboardHeader}
+            ListFooterComponent={feedFooter}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
+            onEndReached={handleLoadMore}
+            onEndReachedThreshold={0.3}
             refreshControl={
               <RefreshControl
                 refreshing={isRefreshing}
-                onRefresh={handleRefresh}
+                onRefresh={() => {
+                  void handleRefresh();
+                }}
                 tintColor={colors.primary}
                 colors={[colors.primary]}
               />
             }
             renderItem={({ item }) => (
               <ReportCard
-                report={item}
+                report={item.report}
+                distanceKm={item.distanceKm}
                 onPress={() =>
-                  navigation.navigate('ReportDetail', { reportId: item.id })
+                  navigation.navigate('ReportDetail', {
+                    reportId: item.report.id,
+                  })
                 }
               />
             )}
@@ -290,14 +508,14 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
                 title="No matching reports"
                 subtitle={
                   hasActiveFilters
-                    ? 'No nearby reports match your current search or filters.'
+                    ? 'No nearby reports match your current filters or search terms.'
                     : 'Your neighbourhood feed is quiet right now.'
                 }
                 iconName={
                   hasActiveFilters ? 'options-outline' : 'sparkles-outline'
                 }
                 actionLabel={
-                  hasActiveFilters ? 'Reset Filters' : 'Report an Item'
+                  hasActiveFilters ? 'Reset All Filters' : 'Report an Item'
                 }
                 onAction={() => {
                   if (hasActiveFilters) {
@@ -311,6 +529,20 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
           />
         )}
       </View>
+
+      <FeedFilterModal
+        visible={isFilterModalOpen}
+        dateRange={dateRange}
+        distanceKm={distanceKm}
+        neighbourhood={neighbourhoodFilter}
+        neighbourhoodOptions={neighbourhoodOptions}
+        onClose={() => setIsFilterModalOpen(false)}
+        onApply={(next) => {
+          setDateRange(next.dateRange);
+          setDistanceKm(next.distanceKm);
+          setNeighbourhoodFilter(next.neighbourhood);
+        }}
+      />
     </ScreenContainer>
   );
 }
@@ -435,7 +667,13 @@ const styles = StyleSheet.create({
   quickActionSub: {
     color: colors.textSecondary,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   searchWrapper: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -452,12 +690,48 @@ const styles = StyleSheet.create({
     fontSize: 15,
     paddingVertical: spacing.sm,
   },
+  filterButton: {
+    minHeight: touchTarget.comfortable,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  filterButtonActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  filterBtnText: {
+    color: colors.textPrimary,
+  },
+  filterBtnTextActive: {
+    color: colors.textOnPrimary,
+  },
   filtersSection: {
     marginHorizontal: -spacing.lg,
     gap: spacing.xs,
   },
   categoryFilterRow: {
     paddingHorizontal: spacing.lg,
+  },
+  activeTagsRow: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    gap: spacing.sm,
+  },
+  activeTag: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryLight,
+  },
+  activeTagText: {
+    color: colors.primaryDark,
+    fontWeight: '600',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -473,5 +747,23 @@ const styles = StyleSheet.create({
   },
   resetLink: {
     color: colors.primary,
+  },
+  footerLoader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  footerText: {
+    color: colors.textSecondary,
+  },
+  footerAction: {
+    paddingVertical: spacing.sm,
+  },
+  endOfFeedText: {
+    color: colors.textMuted,
+    textAlign: 'center',
+    paddingVertical: spacing.md,
   },
 });

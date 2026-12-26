@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   fuzzCoordinates,
   sanitizePublicLocationHint,
@@ -8,6 +15,10 @@ import { CreateReportInput, LostFoundReport } from './types';
 
 interface ReportsContextValue {
   reports: LostFoundReport[];
+  isLoading: boolean;
+  feedError: string | null;
+  refreshFeed: () => Promise<void>;
+  retryFeed: () => Promise<void>;
   addReport: (input: CreateReportInput) => LostFoundReport;
   toggleResolveReport: (id: string) => void;
   getReportById: (id: string) => LostFoundReport | undefined;
@@ -16,11 +27,34 @@ interface ReportsContextValue {
 const ReportsContext = createContext<ReportsContextValue | undefined>(undefined);
 
 export function ReportsProvider({ children }: { children: React.ReactNode }) {
-  const [reports, setReports] = useState<LostFoundReport[]>(INITIAL_REPORTS);
+  const [reports, setReports] = useState<LostFoundReport[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [feedError, setFeedError] = useState<string | null>(null);
+
+  const loadReports = useCallback(async () => {
+    setIsLoading(true);
+    setFeedError(null);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      setReports((prev) => (prev.length > 0 ? prev : INITIAL_REPORTS));
+    } catch {
+      setFeedError('Could not load nearby neighbourhood reports.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReports();
+  }, [loadReports]);
 
   const value = useMemo<ReportsContextValue>(
     () => ({
       reports,
+      isLoading,
+      feedError,
+      refreshFeed: loadReports,
+      retryFeed: loadReports,
       addReport: (input: CreateReportInput) => {
         const hideExactAddress = input.privacySettings?.hideExactAddress ?? true;
         const safeLocationHint = sanitizePublicLocationHint(
@@ -64,7 +98,7 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
       },
       getReportById: (id: string) => reports.find((report) => report.id === id),
     }),
-    [reports]
+    [reports, isLoading, feedError, loadReports]
   );
 
   return (

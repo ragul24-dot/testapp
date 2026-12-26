@@ -7,6 +7,7 @@ import {
   EmptyState,
   FormField,
   LoadingState,
+  RetryState,
   SafetyBanner,
   SkeletonCard,
   StatusBadge,
@@ -134,6 +135,12 @@ export function DesignSystemScreen() {
           subtitle="Check back soon or post a new lost or found report."
           actionLabel="Post a Report"
           onAction={() => {}}
+        />
+      </Card>
+      <Card variant="outlined">
+        <RetryState
+          message="Network timeout while refreshing neighbourhood alerts."
+          onRetry={() => {}}
         />
       </Card>
     </ScrollView>

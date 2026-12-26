@@ -1,8 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { getCategoryMeta } from '../constants/categories';
+import { formatDistanceLabel } from '../features/reports/feedFilters';
 import { LostFoundReport } from '../features/reports/types';
-import { colors, spacing, typography } from '../theme';
+import { colors, radius, spacing, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
 import { AppIcon } from './AppIcon';
 import { Card } from './Card';
@@ -10,11 +11,14 @@ import { StatusBadge } from './StatusBadge';
 
 interface ReportCardProps {
   report: LostFoundReport;
+  distanceKm?: number;
   onPress: () => void;
 }
 
-export function ReportCard({ report, onPress }: ReportCardProps) {
+export function ReportCard({ report, distanceKm, onPress }: ReportCardProps) {
   const categoryMeta = getCategoryMeta(report.category);
+  const distanceLabel = formatDistanceLabel(distanceKm);
+  const coverImage = report.imageUris[0];
 
   return (
     <Card
@@ -29,7 +33,11 @@ export function ReportCard({ report, onPress }: ReportCardProps) {
         <View style={styles.topRight}>
           {report.rewardOffered ? (
             <View style={styles.rewardTag}>
-              <AppIcon name="gift-outline" size="xs" color={colors.warningText} />
+              <AppIcon
+                name="gift-outline"
+                size="xs"
+                color={colors.warningText}
+              />
               <Text style={[typography.caption, styles.rewardTagText]}>
                 Reward
               </Text>
@@ -41,13 +49,20 @@ export function ReportCard({ report, onPress }: ReportCardProps) {
         </View>
       </View>
 
-      <Text style={[typography.cardTitle, styles.title]} numberOfLines={2}>
-        {report.title}
-      </Text>
+      <View style={styles.mainRow}>
+        <View style={styles.textCol}>
+          <Text style={[typography.cardTitle, styles.title]} numberOfLines={2}>
+            {report.title}
+          </Text>
+          <Text style={[typography.body, styles.description]} numberOfLines={2}>
+            {report.description}
+          </Text>
+        </View>
 
-      <Text style={[typography.body, styles.description]} numberOfLines={2}>
-        {report.description}
-      </Text>
+        {coverImage ? (
+          <Image source={{ uri: coverImage }} style={styles.thumb} />
+        ) : null}
+      </View>
 
       <View style={styles.divider} />
 
@@ -76,6 +91,14 @@ export function ReportCard({ report, onPress }: ReportCardProps) {
             {report.neighbourhood} · {report.locationHint}
           </Text>
         </View>
+
+        {distanceLabel ? (
+          <View style={styles.distancePill}>
+            <Text style={[typography.caption, styles.distanceText]}>
+              {distanceLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </Card>
   );
@@ -113,11 +136,28 @@ const styles = StyleSheet.create({
   timeText: {
     color: colors.textMuted,
   },
+  mainRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  textCol: {
+    flex: 1,
+    gap: spacing.xs,
+  },
   title: {
     color: colors.textPrimary,
   },
   description: {
     color: colors.textSecondary,
+  },
+  thumb: {
+    width: 68,
+    height: 68,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceMuted,
   },
   divider: {
     height: 1,
@@ -127,7 +167,7 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   metaItem: {
     flexDirection: 'row',
@@ -144,5 +184,18 @@ const styles = StyleSheet.create({
   metaText: {
     color: colors.textMuted,
     flexShrink: 1,
+  },
+  distancePill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  distanceText: {
+    color: colors.primaryDark,
+    fontWeight: '600',
+    fontSize: 11,
   },
 });
