@@ -1,13 +1,18 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
-import { EmptyState } from '../components/EmptyState';
-import { StatusBadge } from '../components/StatusBadge';
+import {
+  AppIcon,
+  Button,
+  Card,
+  EmptyState,
+  SafetyBanner,
+  StatusBadge,
+} from '../components';
 import { getCategoryMeta } from '../constants/categories';
 import { useReports } from '../features/reports/ReportsContext';
 import { RootStackParamList } from '../navigation/types';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
 
 type ReportDetailScreenProps = NativeStackScreenProps<
@@ -15,7 +20,10 @@ type ReportDetailScreenProps = NativeStackScreenProps<
   'ReportDetail'
 >;
 
-export function ReportDetailScreen({ route }: ReportDetailScreenProps) {
+export function ReportDetailScreen({
+  route,
+  navigation,
+}: ReportDetailScreenProps) {
   const { reportId } = route.params;
   const { getReportById, toggleResolveReport } = useReports();
   const report = getReportById(reportId);
@@ -26,6 +34,9 @@ export function ReportDetailScreen({ route }: ReportDetailScreenProps) {
         <EmptyState
           title="Report not found"
           subtitle="This neighbourhood report may have been removed."
+          iconName="alert-circle-outline"
+          actionLabel="Back to Feed"
+          onAction={() => navigation.goBack()}
         />
       </View>
     );
@@ -49,54 +60,54 @@ export function ReportDetailScreen({ route }: ReportDetailScreenProps) {
 
       <Text style={[typography.screenTitle, styles.title]}>{report.title}</Text>
 
-      <View style={styles.card}>
+      <Card variant="elevated" style={styles.infoCard}>
         <View style={styles.infoRow}>
-          <Ionicons name={categoryMeta.iconName} size={18} color={colors.primary} />
+          <AppIcon name={categoryMeta.iconName} size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
             Category: {categoryMeta.label}
           </Text>
         </View>
         <View style={styles.infoRow}>
-          <Ionicons name="location-outline" size={18} color={colors.primary} />
+          <AppIcon name="location-outline" size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
             {report.neighbourhood} · {report.locationHint}
           </Text>
         </View>
         <View style={styles.infoRow}>
-          <Ionicons name="person-outline" size={18} color={colors.primary} />
+          <AppIcon name="person-outline" size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
             Posted by {report.reporterName}
           </Text>
         </View>
         <View style={styles.infoRow}>
-          <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
+          <AppIcon name="chatbubble-outline" size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
             {report.contactHint}
           </Text>
         </View>
+      </Card>
+
+      <View style={styles.detailsSection}>
+        <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+          Details
+        </Text>
+        <Text style={[typography.body, styles.description]}>
+          {report.description}
+        </Text>
       </View>
 
-      <Text style={[typography.sectionTitle, styles.sectionTitle]}>Details</Text>
-      <Text style={[typography.body, styles.description]}>
-        {report.description}
-      </Text>
+      <SafetyBanner
+        title="Safe Meetup Reminder"
+        description="When returning or collecting an item, prefer busy public spots such as parks, libraries, or neighbourhood shops."
+        tone="info"
+      />
 
-      <Pressable
+      <Button
+        label={isResolved ? 'Reopen Report' : 'Mark as Reunited'}
+        leftIcon={isResolved ? 'refresh-outline' : 'checkmark-circle-outline'}
+        variant={isResolved ? 'outline' : 'primary'}
         onPress={() => toggleResolveReport(report.id)}
-        style={[
-          styles.actionButton,
-          isResolved ? styles.reopenButton : styles.resolveButton,
-        ]}
-      >
-        <Text
-          style={[
-            typography.button,
-            isResolved ? styles.reopenText : styles.resolveText,
-          ]}
-        >
-          {isResolved ? 'Reopen Report' : 'Mark as Reunited'}
-        </Text>
-      </Pressable>
+      />
     </ScrollView>
   );
 }
@@ -108,7 +119,8 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
+    paddingBottom: spacing.xxl,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -121,12 +133,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
+  infoCard: {
     gap: spacing.md,
   },
   infoRow: {
@@ -138,31 +145,13 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flex: 1,
   },
+  detailsSection: {
+    gap: spacing.xs,
+  },
   sectionTitle: {
     color: colors.textPrimary,
-    marginTop: spacing.xs,
   },
   description: {
     color: colors.textSecondary,
-  },
-  actionButton: {
-    marginTop: spacing.md,
-    paddingVertical: spacing.md + 2,
-    borderRadius: radius.md,
-    alignItems: 'center',
-  },
-  resolveButton: {
-    backgroundColor: colors.primary,
-  },
-  reopenButton: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  resolveText: {
-    color: colors.white,
-  },
-  reopenText: {
-    color: colors.textPrimary,
   },
 });

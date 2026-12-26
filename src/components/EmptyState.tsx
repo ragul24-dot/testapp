@@ -1,21 +1,42 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../theme';
+import { AppIcon, AppIconName } from './AppIcon';
+import { Button } from './Button';
 
 interface EmptyStateProps {
   title: string;
   subtitle: string;
+  iconName?: AppIconName;
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
-export function EmptyState({ title, subtitle }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  subtitle,
+  iconName = 'search-outline',
+  actionLabel,
+  onAction,
+}: EmptyStateProps) {
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Ionicons name="search-outline" size={28} color={colors.primary} />
+        <AppIcon name={iconName} size="xl" color={colors.primary} />
       </View>
       <Text style={[typography.cardTitle, styles.title]}>{title}</Text>
       <Text style={[typography.body, styles.subtitle]}>{subtitle}</Text>
+      {actionLabel && onAction ? (
+        <View style={styles.actionWrapper}>
+          <Button
+            label={actionLabel}
+            onPress={onAction}
+            variant="outline"
+            size="sm"
+            fullWidth={false}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -29,8 +50,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconCircle: {
-    width: 56,
-    height: 56,
+    width: 64,
+    height: 64,
     borderRadius: radius.full,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
@@ -44,5 +65,8 @@ const styles = StyleSheet.create({
   subtitle: {
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  actionWrapper: {
+    marginTop: spacing.sm,
   },
 });

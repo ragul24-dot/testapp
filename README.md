@@ -26,9 +26,15 @@ Mobile-first neighbourhood lost and found reporting application built with React
     └── utils/               # Pure helper utilities
 ```
 
-## Architecture Documentation
+## Architecture & Design Documentation
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete technical architecture covering screens, navigation flow, reusable components, data models, state management, API structure, authentication strategy, validation rules, and scalability plan.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Complete technical architecture (screens, navigation flow, data models, state management, API structure, authentication strategy, validation rules, and scalability plan).
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Mobile-first, accessible design system (colors, typography, spacing, buttons, cards, form fields, icons, status badges, loading states, and empty states).
+
+## Architecture & Design Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Complete technical architecture (screens, navigation flow, data models, state management, API structure, authentication strategy, validation rules, and scalability plan).
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Mobile-first, accessible design system (colors, typography, spacing, buttons, cards, form fields, icons, status badges, loading states, and empty states).
 
 ## Getting Started
 

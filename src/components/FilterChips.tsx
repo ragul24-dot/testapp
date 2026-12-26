@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, radius, spacing, touchTarget, typography } from '../theme';
 
 export type FeedFilter = 'all' | 'lost' | 'found' | 'resolved';
 
@@ -34,12 +34,17 @@ export function FilterChips({ selected, onSelect }: FilterChipsProps) {
           <Pressable
             key={option.id}
             onPress={() => onSelect(option.id)}
-            style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [
+              styles.chip,
+              active ? styles.chipActive : styles.chipInactive,
+              pressed && !active && styles.chipPressed,
+            ]}
           >
             <Text
               style={[
-                typography.caption,
-                styles.chipText,
+                typography.label,
                 active ? styles.chipTextActive : styles.chipTextInactive,
               ]}
             >
@@ -59,6 +64,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   chip: {
+    minHeight: touchTarget.min - 4,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md + 2,
     paddingVertical: spacing.sm,
     borderRadius: radius.full,
@@ -72,11 +79,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
   },
-  chipText: {
-    fontWeight: '600',
+  chipPressed: {
+    backgroundColor: colors.surfaceMuted,
   },
   chipTextActive: {
-    color: colors.white,
+    color: colors.textOnPrimary,
   },
   chipTextInactive: {
     color: colors.textSecondary,

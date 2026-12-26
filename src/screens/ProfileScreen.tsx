@@ -1,11 +1,25 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { ScreenContainer } from '../components/ScreenContainer';
+import { CompositeScreenProps } from '@react-navigation/native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import {
+  AppIcon,
+  Button,
+  Card,
+  SafetyBanner,
+  ScreenContainer,
+} from '../components';
 import { useReports } from '../features/reports/ReportsContext';
+import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, typography } from '../theme';
 
-export function ProfileScreen() {
+type ProfileScreenProps = CompositeScreenProps<
+  BottomTabScreenProps<MainTabParamList, 'Profile'>,
+  NativeStackScreenProps<RootStackParamList>
+>;
+
+export function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { reports } = useReports();
 
   const totalCount = reports.length;
@@ -19,9 +33,9 @@ export function ProfileScreen() {
   return (
     <ScreenContainer>
       <View style={styles.content}>
-        <View style={styles.profileCard}>
+        <Card variant="elevated" style={styles.profileCard}>
           <View style={styles.avatar}>
-            <Ionicons name="compass-outline" size={30} color={colors.primary} />
+            <AppIcon name="compass-outline" size="xl" color={colors.primary} />
           </View>
           <Text style={[typography.sectionTitle, styles.name]}>
             Oakwood Neighbourhood
@@ -29,34 +43,47 @@ export function ProfileScreen() {
           <Text style={[typography.body, styles.zoneSubtitle]}>
             Findora Community Lost & Found Network
           </Text>
-        </View>
+        </Card>
 
         <View style={styles.statsRow}>
-          <View style={styles.statBox}>
+          <Card variant="outlined" style={styles.statBox}>
             <Text style={[typography.screenTitle, styles.statValue]}>
               {totalCount}
             </Text>
             <Text style={[typography.caption, styles.statLabel]}>
               Total Reports
             </Text>
-          </View>
-          <View style={styles.statBox}>
+          </Card>
+          <Card variant="outlined" style={styles.statBox}>
             <Text style={[typography.screenTitle, styles.statValue]}>
               {openLostCount}
             </Text>
             <Text style={[typography.caption, styles.statLabel]}>
               Active Lost
             </Text>
-          </View>
-          <View style={styles.statBox}>
+          </Card>
+          <Card variant="outlined" style={styles.statBox}>
             <Text style={[typography.screenTitle, styles.statValue]}>
               {reunitedCount}
             </Text>
             <Text style={[typography.caption, styles.statLabel]}>
               Reunited
             </Text>
-          </View>
+          </Card>
         </View>
+
+        <SafetyBanner
+          title="Trusted Local Network"
+          description="Every report prioritizes neighbour safety, approximate locations, and clear status updates."
+          tone="trust"
+        />
+
+        <Button
+          label="View Design System"
+          leftIcon="color-palette-outline"
+          variant="outline"
+          onPress={() => navigation.navigate('DesignSystem')}
+        />
       </View>
     </ScreenContainer>
   );
@@ -68,10 +95,6 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   profileCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.xl,
     alignItems: 'center',
     gap: spacing.xs,
@@ -98,10 +121,6 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     alignItems: 'center',
     gap: spacing.xs,

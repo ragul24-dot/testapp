@@ -1,10 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
 import { getCategoryMeta } from '../constants/categories';
 import { LostFoundReport } from '../features/reports/types';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
+import { AppIcon } from './AppIcon';
+import { Card } from './Card';
 import { StatusBadge } from './StatusBadge';
 
 interface ReportCardProps {
@@ -16,9 +17,12 @@ export function ReportCard({ report, onPress }: ReportCardProps) {
   const categoryMeta = getCategoryMeta(report.category);
 
   return (
-    <Pressable
+    <Card
+      variant="elevated"
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      accessibilityLabel={`${report.type} report: ${report.title} in ${report.neighbourhood}`}
+      accessibilityHint="Opens full report details"
+      style={styles.card}
     >
       <View style={styles.topRow}>
         <StatusBadge type={report.type} status={report.status} />
@@ -35,23 +39,25 @@ export function ReportCard({ report, onPress }: ReportCardProps) {
         {report.description}
       </Text>
 
+      <View style={styles.divider} />
+
       <View style={styles.metaRow}>
         <View style={styles.metaItem}>
-          <Ionicons
+          <AppIcon
             name={categoryMeta.iconName}
-            size={14}
+            size="xs"
             color={colors.primary}
           />
-          <Text style={[typography.caption, styles.metaText]}>
+          <Text style={[typography.caption, styles.metaCategory]}>
             {categoryMeta.label}
           </Text>
         </View>
 
         <View style={[styles.metaItem, styles.locationItem]}>
-          <Ionicons
+          <AppIcon
             name="location-outline"
-            size={14}
-            color={colors.textSecondary}
+            size="xs"
+            color={colors.textMuted}
           />
           <Text
             style={[typography.caption, styles.metaText]}
@@ -61,22 +67,13 @@ export function ReportCard({ report, onPress }: ReportCardProps) {
           </Text>
         </View>
       </View>
-    </Pressable>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     gap: spacing.sm,
-  },
-  cardPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
   },
   topRow: {
     flexDirection: 'row',
@@ -92,11 +89,15 @@ const styles = StyleSheet.create({
   description: {
     color: colors.textSecondary,
   },
+  divider: {
+    height: 1,
+    backgroundColor: colors.borderSubtle,
+    marginTop: spacing.xxs,
+  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingTop: spacing.xs,
   },
   metaItem: {
     flexDirection: 'row',
@@ -106,8 +107,12 @@ const styles = StyleSheet.create({
   locationItem: {
     flex: 1,
   },
+  metaCategory: {
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
   metaText: {
-    color: colors.textSecondary,
+    color: colors.textMuted,
     flexShrink: 1,
   },
 });
