@@ -22,6 +22,7 @@ import {
 } from '../components';
 import { getCategoryMeta } from '../constants/categories';
 import { useAuth } from '../features/auth/AuthContext';
+import { useMessaging } from '../features/messaging/MessagingContext';
 import { detectSensitiveInfo } from '../features/reports/reportValidation';
 import { useReports } from '../features/reports/ReportsContext';
 import {
@@ -75,6 +76,7 @@ export function ReportDetailScreen({
 }: ReportDetailScreenProps) {
   const { reportId } = route.params;
   const { user } = useAuth();
+  const { openOrCreateConversationForReport } = useMessaging();
   const {
     getReportById,
     toggleResolveReport,
@@ -331,9 +333,19 @@ export function ReportDetailScreen({
 
       <View style={styles.primaryActions}>
         <Button
+          label="Message Neighbour Safely"
+          leftIcon="chatbubbles-outline"
+          size="lg"
+          onPress={() => {
+            const conv = openOrCreateConversationForReport(report);
+            navigation.navigate('ChatThread', { conversationId: conv.id });
+          }}
+        />
+
+        <Button
           label="I May Have Information"
           leftIcon="chatbubble-ellipses-outline"
-          size="lg"
+          variant="outline"
           onPress={() => setIsTipModalOpen(true)}
         />
 

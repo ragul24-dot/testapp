@@ -10,6 +10,7 @@ export type MainTabParamList = {
   Feed: undefined;
   Search: undefined;
   CreateReport: { initialType?: ReportType } | undefined;
+  Messages: undefined;
   Profile: undefined;
 };
 
@@ -17,6 +18,7 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   ReportDetail: { reportId: string };
   ReviewReport: { draft: CreateReportInput };
+  ChatThread: { conversationId: string };
   Notifications: undefined;
   MyReports: { initialFilter?: 'all' | 'open' | 'resolved' } | undefined;
   SavedReports: undefined;

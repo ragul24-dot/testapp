@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LoadingState, ScreenContainer } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
 import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
+import { ChatThreadScreen } from '../screens/ChatThreadScreen';
 import { DesignSystemScreen } from '../screens/DesignSystemScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MyReportsScreen } from '../screens/MyReportsScreen';
@@ -74,6 +75,11 @@ export function RootNavigator() {
         name="ReviewReport"
         component={ReviewReportScreen}
         options={{ title: 'Review Report' }}
+      />
+      <AppStack.Screen
+        name="ChatThread"
+        component={ChatThreadScreen}
+        options={{ title: 'Safe Chat' }}
       />
       <AppStack.Screen
         name="Notifications"
