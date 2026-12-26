@@ -352,9 +352,10 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
           : undefined;
 
         const nowIso = new Date().toISOString();
-        const reportId = `rep-${Date.now()}`;
+        const uniqueSuffix = Math.random().toString(36).slice(2, 6);
+        const reportId = `rep-${Date.now()}-${uniqueSuffix}`;
         const createdEntry: ReportActivityEntry = {
-          id: `act_${Date.now()}`,
+          id: `act_${Date.now()}_${uniqueSuffix}`,
           reportId,
           toStatus: 'open',
           actorName: input.reporterName || 'Report Owner',

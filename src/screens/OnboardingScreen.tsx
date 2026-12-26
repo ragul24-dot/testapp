@@ -21,7 +21,13 @@ import {
   ONBOARDING_SLIDES,
   OnboardingSlide,
 } from '../features/onboarding/onboardingSlides';
-import { colors, radius, spacing, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  typography,
+} from '../theme';
 
 export function OnboardingScreen() {
   const { user, completeOnboarding, skipOnboarding, isAuthenticating } =
@@ -129,13 +135,23 @@ export function OnboardingScreen() {
                   <AppIcon name={item.icon} size="xl" color={colors.primary} />
                 </View>
 
-                <Text style={[typography.screenTitle, styles.slideTitle]}>
+                <Text
+                  accessibilityRole="header"
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  style={[typography.screenTitle, styles.slideTitle]}
+                >
                   {item.title}
                 </Text>
-                <Text style={[typography.label, styles.slideSubtitle]}>
+                <Text
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  style={[typography.label, styles.slideSubtitle]}
+                >
                   {item.subtitle}
                 </Text>
-                <Text style={[typography.body, styles.slideDescription]}>
+                <Text
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  style={[typography.body, styles.slideDescription]}
+                >
                   {item.description}
                 </Text>
 
@@ -176,6 +192,7 @@ export function OnboardingScreen() {
                   onPress={() => goToStep(index)}
                   hitSlop={8}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   accessibilityLabel={`Go to step ${index + 1}: ${slide.title}`}
                   style={[
                     styles.dot,

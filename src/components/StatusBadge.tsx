@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { REPORT_STATUS_META } from '../features/reports/statusWorkflow';
 import { ReportStatus, ReportType } from '../features/reports/types';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, MAX_FONT_SCALE, radius, spacing, typography } from '../theme';
 import { AppIcon, AppIconName } from './AppIcon';
 
 interface StatusBadgeProps {
@@ -30,11 +30,16 @@ export function StatusBadge({ type, status }: StatusBadgeProps) {
 
   return (
     <View
+      accessible
+      accessibilityRole="text"
       accessibilityLabel={`Status: ${label}`}
       style={[styles.badge, { backgroundColor: bg, borderColor: border }]}
     >
       <AppIcon name={icon} size="xs" color={text} />
-      <Text style={[typography.caption, styles.label, { color: text }]}>
+      <Text
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={[typography.caption, styles.label, { color: text }]}
+      >
         {label}
       </Text>
     </View>

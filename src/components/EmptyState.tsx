@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, MAX_FONT_SCALE, radius, spacing, typography } from '../theme';
 import { AppIcon, AppIconName } from './AppIcon';
 import { Button } from './Button';
 
@@ -20,12 +20,23 @@ export function EmptyState({
   onAction,
 }: EmptyStateProps) {
   return (
-    <View style={styles.container}>
+    <View style={styles.container} accessibilityLiveRegion="polite">
       <View style={styles.iconCircle}>
         <AppIcon name={iconName} size="xl" color={colors.primary} />
       </View>
-      <Text style={[typography.cardTitle, styles.title]}>{title}</Text>
-      <Text style={[typography.body, styles.subtitle]}>{subtitle}</Text>
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={[typography.cardTitle, styles.title]}
+      >
+        {title}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={[typography.body, styles.subtitle]}
+      >
+        {subtitle}
+      </Text>
       {actionLabel && onAction ? (
         <View style={styles.actionWrapper}>
           <Button

@@ -2,7 +2,14 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { REPORT_CATEGORIES } from '../constants/categories';
 import { ReportCategory } from '../features/reports/types';
-import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '../theme';
 import { AppIcon } from './AppIcon';
 
 export type CategoryFilter = 'all' | ReportCategory;
@@ -25,6 +32,7 @@ export function CategoryFilterChips({
       <Pressable
         onPress={() => onSelect('all')}
         accessibilityRole="tab"
+        accessibilityLabel="All Categories"
         accessibilityState={{ selected: selected === 'all' }}
         style={({ pressed }) => [
           styles.chip,
@@ -38,6 +46,7 @@ export function CategoryFilterChips({
           color={selected === 'all' ? colors.textOnPrimary : colors.textSecondary}
         />
         <Text
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           style={[
             typography.caption,
             styles.chipText,
@@ -55,6 +64,7 @@ export function CategoryFilterChips({
             key={category.id}
             onPress={() => onSelect(category.id)}
             accessibilityRole="tab"
+            accessibilityLabel={`Category ${category.label}`}
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [
               styles.chip,
@@ -68,6 +78,7 @@ export function CategoryFilterChips({
               color={active ? colors.textOnPrimary : colors.primary}
             />
             <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
               style={[
                 typography.caption,
                 styles.chipText,

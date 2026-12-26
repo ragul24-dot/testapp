@@ -4,7 +4,7 @@
  * Contrast targets:
  * - Primary ink (#0F172A) on surface (#FFFFFF): ~17.4:1 (WCAG AAA)
  * - Secondary ink (#334155) on surface (#FFFFFF): ~10.3:1 (WCAG AAA)
- * - Muted ink (#64748B) on surface (#FFFFFF): ~4.7:1 (WCAG AA)
+ * - Muted ink (#475569) on surface (#FFFFFF): ~7.5:1, on #F1F5F9: ~6.8:1 (WCAG AA+)
  * - White (#FFFFFF) on primary (#0F766E): ~5.4:1 (WCAG AA)
  */
 export const colors = {
@@ -25,10 +25,10 @@ export const colors = {
   surfaceMuted: '#F1F5F9',
   surfacePressed: '#F8FAFC',
 
-  // Text Hierarchy (all >= 4.5:1 on white/background)
+  // Text Hierarchy (all >= 4.5:1 on white, background, and muted surfaces)
   textPrimary: '#0F172A',
   textSecondary: '#334155',
-  textMuted: '#64748B',
+  textMuted: '#475569',
   textOnPrimary: '#FFFFFF',
 
   // Borders & Dividers

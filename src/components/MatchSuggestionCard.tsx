@@ -213,17 +213,23 @@ export function MatchSuggestionCard({
         visible={isIncorrectModalOpen}
         transparent
         animationType="slide"
+        accessibilityViewIsModal
         onRequestClose={() => setIsIncorrectModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={[typography.sectionTitle, styles.modalTitle]}>
+              <Text
+                accessibilityRole="header"
+                style={[typography.sectionTitle, styles.modalTitle]}
+              >
                 Why is this match incorrect?
               </Text>
               <Pressable
                 onPress={() => setIsIncorrectModalOpen(false)}
                 hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close incorrect match dialog"
               >
                 <AppIcon name="close" size="md" color={colors.textPrimary} />
               </Pressable>
@@ -236,6 +242,9 @@ export function MatchSuggestionCard({
                   <Pressable
                     key={reason}
                     onPress={() => setSelectedReason(reason)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    accessibilityLabel={reason}
                     style={[
                       styles.modalReasonRow,
                       active && styles.modalReasonActive,

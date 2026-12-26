@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, MAX_FONT_SCALE, radius, spacing, typography } from '../theme';
 import { AppIcon, AppIconName } from './AppIcon';
 
 export type BannerTone = 'info' | 'warning' | 'trust';
@@ -22,6 +22,9 @@ export function SafetyBanner({
 
   return (
     <View
+      accessible
+      accessibilityRole={tone === 'warning' ? 'alert' : 'text'}
+      accessibilityLabel={`${title}. ${description}`}
       style={[
         styles.banner,
         { backgroundColor: palette.bg, borderColor: palette.border },
@@ -31,8 +34,16 @@ export function SafetyBanner({
         <AppIcon name={iconName} size="md" color={palette.text} />
       </View>
       <View style={styles.textColumn}>
-        <Text style={[typography.label, { color: palette.text }]}>{title}</Text>
-        <Text style={[typography.caption, styles.description, { color: palette.text }]}>
+        <Text
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={[typography.label, { color: palette.text }]}
+        >
+          {title}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          style={[typography.caption, styles.description, { color: palette.text }]}
+        >
           {description}
         </Text>
       </View>

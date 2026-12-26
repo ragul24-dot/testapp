@@ -1,7 +1,14 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { ReportStatus } from '../features/reports/types';
-import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '../theme';
 
 export type FeedFilter = 'all' | 'lost' | 'found' | ReportStatus;
 
@@ -40,6 +47,7 @@ export function FilterChips({ selected, onSelect }: FilterChipsProps) {
             key={option.id}
             onPress={() => onSelect(option.id)}
             accessibilityRole="tab"
+            accessibilityLabel={`Filter by ${option.label}`}
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [
               styles.chip,
@@ -48,6 +56,7 @@ export function FilterChips({ selected, onSelect }: FilterChipsProps) {
             ]}
           >
             <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
               style={[
                 typography.label,
                 active ? styles.chipTextActive : styles.chipTextInactive,

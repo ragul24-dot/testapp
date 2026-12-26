@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, MAX_FONT_SCALE, radius, spacing, typography } from '../theme';
 import { AppIcon } from './AppIcon';
 import { Button } from './Button';
 
@@ -18,12 +18,27 @@ export function RetryState({
   isRetrying = false,
 }: RetryStateProps) {
   return (
-    <View style={styles.container} accessibilityLiveRegion="polite">
+    <View
+      style={styles.container}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
       <View style={styles.iconCircle}>
         <AppIcon name="cloud-offline-outline" size="xl" color={colors.errorText} />
       </View>
-      <Text style={[typography.cardTitle, styles.title]}>{title}</Text>
-      <Text style={[typography.body, styles.message]}>{message}</Text>
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={[typography.cardTitle, styles.title]}
+      >
+        {title}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={[typography.body, styles.message]}
+      >
+        {message}
+      </Text>
       <View style={styles.buttonWrap}>
         <Button
           label={isRetrying ? 'Retrying...' : 'Try Again'}

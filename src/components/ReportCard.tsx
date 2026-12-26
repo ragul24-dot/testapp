@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getCategoryMeta } from '../constants/categories';
 import { formatDistanceLabel } from '../features/reports/feedFilters';
 import { LostFoundReport } from '../features/reports/types';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, MAX_FONT_SCALE, radius, spacing, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
 import { AppIcon } from './AppIcon';
 import { Card } from './Card';
@@ -51,7 +51,10 @@ export function ReportCard({
               </Text>
             </View>
           ) : null}
-          <Text style={[typography.caption, styles.timeText]}>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[typography.caption, styles.timeText]}
+          >
             {formatRelativeTime(report.reportedAt)}
           </Text>
           {onToggleSave ? (
@@ -59,6 +62,7 @@ export function ReportCard({
               onPress={onToggleSave}
               hitSlop={8}
               accessibilityRole="button"
+              accessibilityState={{ selected: isSaved }}
               accessibilityLabel={
                 isSaved ? 'Remove from saved reports' : 'Save report'
               }
@@ -76,16 +80,29 @@ export function ReportCard({
 
       <View style={styles.mainRow}>
         <View style={styles.textCol}>
-          <Text style={[typography.cardTitle, styles.title]} numberOfLines={2}>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[typography.cardTitle, styles.title]}
+            numberOfLines={2}
+          >
             {report.title}
           </Text>
-          <Text style={[typography.body, styles.description]} numberOfLines={2}>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[typography.body, styles.description]}
+            numberOfLines={2}
+          >
             {report.description}
           </Text>
         </View>
 
         {coverImage ? (
-          <Image source={{ uri: coverImage }} style={styles.thumb} />
+          <Image
+            source={{ uri: coverImage }}
+            accessibilityRole="image"
+            accessibilityLabel={`Photo of ${report.title}`}
+            style={styles.thumb}
+          />
         ) : null}
       </View>
 

@@ -478,7 +478,11 @@ export function CreateReportScreen({
           ) : null}
 
           {formErrorBanner ? (
-            <View style={styles.errorAlert} accessibilityLiveRegion="polite">
+            <View
+              style={styles.errorAlert}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
               <AppIcon
                 name="alert-circle"
                 size="sm"
@@ -491,7 +495,10 @@ export function CreateReportScreen({
           ) : null}
 
           <Card variant="elevated" style={styles.sectionCard}>
-            <Text style={[typography.sectionTitle, styles.cardHeading]}>
+            <Text
+              accessibilityRole="header"
+              style={[typography.sectionTitle, styles.cardHeading]}
+            >
               1. Item Details
             </Text>
 
@@ -504,6 +511,7 @@ export function CreateReportScreen({
                     key={option}
                     onPress={() => setType(option)}
                     accessibilityRole="radio"
+                    accessibilityLabel={isLost ? 'Lost Item' : 'Found Item'}
                     accessibilityState={{ checked: active }}
                     style={[
                       styles.typeButton,
@@ -550,6 +558,7 @@ export function CreateReportScreen({
                     key={item.id}
                     onPress={() => setCategory(item.id)}
                     accessibilityRole="radio"
+                    accessibilityLabel={item.label}
                     accessibilityState={{ checked: active }}
                     style={[
                       styles.categoryChip,
@@ -618,7 +627,10 @@ export function CreateReportScreen({
           </Card>
 
           <Card variant="elevated" style={styles.sectionCard}>
-            <Text style={[typography.sectionTitle, styles.cardHeading]}>
+            <Text
+              accessibilityRole="header"
+              style={[typography.sectionTitle, styles.cardHeading]}
+            >
               {isFoundReport
                 ? '2. Date & Location Found'
                 : '2. When & Approximate Location'}
@@ -631,6 +643,9 @@ export function CreateReportScreen({
                   if (errors.dateOccurred)
                     setErrors((p) => ({ ...p, dateOccurred: undefined }));
                 }}
+                accessibilityRole="radio"
+                accessibilityLabel="Today"
+                accessibilityState={{ checked: dateOccurred === todayIso }}
                 style={[
                   styles.smallPill,
                   dateOccurred === todayIso && styles.smallPillActive,
@@ -848,6 +863,7 @@ export function CreateReportScreen({
                         setErrors((p) => ({ ...p, contactHint: undefined }));
                     }}
                     accessibilityRole="radio"
+                    accessibilityLabel={option.label}
                     accessibilityState={{ checked: active }}
                     style={[
                       styles.contactOptionCard,

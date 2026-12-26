@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -20,7 +21,13 @@ import {
 import { useAuth } from '../features/auth/AuthContext';
 import { validateEmail } from '../features/auth/validation';
 import { AuthStackParamList } from '../navigation/types';
-import { colors, radius, spacing, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  typography,
+} from '../theme';
 
 type LoginScreenProps = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
@@ -36,6 +43,7 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
+  const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const handleLogin = async () => {
     clearError();
@@ -67,14 +75,27 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
             <View style={styles.logoCircle}>
               <AppIcon name="compass" size="xl" color={colors.textOnPrimary} />
             </View>
-            <Text style={[typography.display, styles.title]}>Findora</Text>
-            <Text style={[typography.body, styles.subtitle]}>
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              style={[typography.display, styles.title]}
+            >
+              Findora
+            </Text>
+            <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              style={[typography.body, styles.subtitle]}
+            >
               Sign in to reconnect lost items with neighbours nearby.
             </Text>
           </View>
 
           {authError ? (
-            <View style={styles.errorAlert} accessibilityLiveRegion="polite">
+            <View
+              style={styles.errorAlert}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
               <AppIcon
                 name="alert-circle"
                 size="sm"
@@ -102,10 +123,15 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
               autoCapitalize="none"
               autoCorrect={false}
               textContentType="emailAddress"
+              autoComplete="email"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => passwordInputRef.current?.focus()}
               errorText={errors.email}
             />
 
             <FormField
+              ref={passwordInputRef}
               label="Password"
               required
               leftIcon="lock-closed-outline"
@@ -120,6 +146,9 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               textContentType="password"
+              autoComplete="password"
+              returnKeyType="done"
+              onSubmitEditing={handleLogin}
               errorText={errors.password}
               rightAccessory={
                 <Pressable

@@ -6,7 +6,14 @@ import {
   Text,
   ViewStyle,
 } from 'react-native';
-import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '../theme';
 import { AppIcon, AppIconName } from './AppIcon';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
@@ -73,7 +80,12 @@ export function Button({
       ) : (
         <>
           {leftIcon ? <AppIcon name={leftIcon} size="sm" color={textColor} /> : null}
-          <Text style={[typography.button, { color: textColor }]}>{label}</Text>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[typography.button, styles.labelText, { color: textColor }]}
+          >
+            {label}
+          </Text>
           {rightIcon ? (
             <AppIcon name={rightIcon} size="sm" color={textColor} />
           ) : null}
@@ -95,6 +107,10 @@ const styles = StyleSheet.create({
   },
   fullWidth: {
     width: '100%',
+  },
+  labelText: {
+    textAlign: 'center',
+    flexShrink: 1,
   },
   disabled: {
     opacity: 0.55,

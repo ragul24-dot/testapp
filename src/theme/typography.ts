@@ -1,4 +1,27 @@
-import { TextStyle } from 'react-native';
+import { TextProps, TextStyle } from 'react-native';
+
+/**
+ * Supports system dynamic font scaling up to 200% while preventing
+ * extreme layout overflow on compact mobile screens.
+ */
+export const MAX_FONT_SCALE = 2.0;
+
+export const SCALABLE_TEXT_PROPS: Pick<
+  TextProps,
+  'allowFontScaling' | 'maxFontSizeMultiplier'
+> = {
+  allowFontScaling: true,
+  maxFontSizeMultiplier: MAX_FONT_SCALE,
+};
+
+export const SCALABLE_HEADER_PROPS: Pick<
+  TextProps,
+  'allowFontScaling' | 'maxFontSizeMultiplier' | 'accessibilityRole'
+> = {
+  allowFontScaling: true,
+  maxFontSizeMultiplier: MAX_FONT_SCALE,
+  accessibilityRole: 'header',
+};
 
 export const typography = {
   display: {

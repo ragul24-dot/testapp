@@ -13,7 +13,14 @@ import {
   SORT_OPTION_LABELS,
   SortOption,
 } from '../features/reports/feedFilters';
-import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '../theme';
 import { AppIcon } from './AppIcon';
 import { Button } from './Button';
 
@@ -101,12 +108,17 @@ export function FeedFilterModal({
       visible={visible}
       transparent
       animationType="slide"
+      accessibilityViewIsModal
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={[typography.sectionTitle, styles.title]}>
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              style={[typography.sectionTitle, styles.title]}
+            >
               Sort & Filter Reports
             </Text>
             <Pressable
@@ -132,6 +144,9 @@ export function FeedFilterModal({
                     <Pressable
                       key={option}
                       onPress={() => setDraftSort(option)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: active }}
+                      accessibilityLabel={SORT_OPTION_LABELS[option]}
                       style={[
                         styles.chip,
                         active ? styles.chipActive : styles.chipInactive,
@@ -162,6 +177,9 @@ export function FeedFilterModal({
                     <Pressable
                       key={option.id}
                       onPress={() => setDraftDate(option.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: active }}
+                      accessibilityLabel={option.label}
                       style={[
                         styles.chip,
                         active ? styles.chipActive : styles.chipInactive,
@@ -192,6 +210,9 @@ export function FeedFilterModal({
                     <Pressable
                       key={option.id}
                       onPress={() => setDraftDistance(option.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: active }}
+                      accessibilityLabel={option.label}
                       style={[
                         styles.chip,
                         active ? styles.chipActive : styles.chipInactive,

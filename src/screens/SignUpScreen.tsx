@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -20,7 +21,13 @@ import {
   validatePassword,
 } from '../features/auth/validation';
 import { AuthStackParamList } from '../navigation/types';
-import { colors, radius, spacing, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  typography,
+} from '../theme';
 
 type SignUpScreenProps = NativeStackScreenProps<AuthStackParamList, 'SignUp'>;
 
@@ -42,6 +49,11 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<SignUpErrors>({});
+
+  const neighbourhoodRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const confirmPasswordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const passwordRules = useMemo(() => getPasswordRules(password), [password]);
 
@@ -80,16 +92,27 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.headerBlock}>
-            <Text style={[typography.screenTitle, styles.title]}>
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              style={[typography.screenTitle, styles.title]}
+            >
               Join Your Neighbourhood
             </Text>
-            <Text style={[typography.body, styles.subtitle]}>
+            <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              style={[typography.body, styles.subtitle]}
+            >
               Create your Findora account to report and reunite lost items.
             </Text>
           </View>
 
           {authError ? (
-            <View style={styles.errorAlert} accessibilityLiveRegion="polite">
+            <View
+              style={styles.errorAlert}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
               <AppIcon
                 name="alert-circle"
                 size="sm"
@@ -115,10 +138,16 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
               }}
               placeholder="e.g. Ananya Rao"
               autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => neighbourhoodRef.current?.focus()}
               errorText={errors.fullName}
             />
 
             <FormField
+              ref={neighbourhoodRef}
               label="Neighbourhood"
               required
               leftIcon="location-outline"
@@ -130,10 +159,14 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
                   setErrors((p) => ({ ...p, neighbourhood: undefined }));
               }}
               placeholder="e.g. Oakwood Park"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => emailRef.current?.focus()}
               errorText={errors.neighbourhood}
             />
 
             <FormField
+              ref={emailRef}
               label="Email Address"
               required
               leftIcon="mail-outline"
@@ -148,10 +181,15 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
               autoCapitalize="none"
               autoCorrect={false}
               textContentType="emailAddress"
+              autoComplete="email"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => passwordRef.current?.focus()}
               errorText={errors.email}
             />
 
             <FormField
+              ref={passwordRef}
               label="Password"
               required
               leftIcon="lock-closed-outline"
@@ -165,6 +203,10 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               textContentType="newPassword"
+              autoComplete="new-password"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => confirmPasswordRef.current?.focus()}
               errorText={errors.password}
               rightAccessory={
                 <Pressable
@@ -216,6 +258,7 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
             </View>
 
             <FormField
+              ref={confirmPasswordRef}
               label="Confirm Password"
               required
               leftIcon="shield-checkmark-outline"
@@ -228,6 +271,8 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
               placeholder="Re-enter your password"
               secureTextEntry={!showPassword}
               autoCapitalize="none"
+              returnKeyType="done"
+              onSubmitEditing={handleSignUp}
               errorText={errors.confirmPassword}
             />
 

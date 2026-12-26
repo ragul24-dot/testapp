@@ -52,7 +52,14 @@ import {
 } from '../features/reports/recentSearchesStorage';
 import { useReports } from '../features/reports/ReportsContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
-import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import {
+  colors,
+  MAX_FONT_SCALE,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '../theme';
 
 type FeedScreenProps = CompositeScreenProps<
   BottomTabScreenProps<MainTabParamList, 'Feed'>,
@@ -261,7 +268,11 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
     <View style={styles.dashboardTop}>
       <View style={styles.headerRow}>
         <View style={styles.welcomeBlock}>
-          <Text style={[typography.screenTitle, styles.welcomeTitle]}>
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[typography.screenTitle, styles.welcomeTitle]}
+          >
             Welcome, {firstName}
           </Text>
           <Pressable
@@ -432,9 +443,12 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
             }}
             placeholder="Search item, category, location, or date..."
             placeholderTextColor={colors.textMuted}
+            allowFontScaling
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             style={styles.searchInput}
             returnKeyType="search"
             accessibilityLabel="Search nearby reports"
+            accessibilityHint="Filters visible lost and found items by keyword, category, location, or date"
           />
           {searchQuery.length > 0 ? (
             <Pressable
