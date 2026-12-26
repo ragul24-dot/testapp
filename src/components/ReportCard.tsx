@@ -26,9 +26,19 @@ export function ReportCard({ report, onPress }: ReportCardProps) {
     >
       <View style={styles.topRow}>
         <StatusBadge type={report.type} status={report.status} />
-        <Text style={[typography.caption, styles.timeText]}>
-          {formatRelativeTime(report.reportedAt)}
-        </Text>
+        <View style={styles.topRight}>
+          {report.rewardOffered ? (
+            <View style={styles.rewardTag}>
+              <AppIcon name="gift-outline" size="xs" color={colors.warningText} />
+              <Text style={[typography.caption, styles.rewardTagText]}>
+                Reward
+              </Text>
+            </View>
+          ) : null}
+          <Text style={[typography.caption, styles.timeText]}>
+            {formatRelativeTime(report.reportedAt)}
+          </Text>
+        </View>
       </View>
 
       <Text style={[typography.cardTitle, styles.title]} numberOfLines={2}>
@@ -79,6 +89,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  topRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  rewardTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: colors.warningBg,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
+  },
+  rewardTagText: {
+    color: colors.warningText,
+    fontWeight: '600',
   },
   timeText: {
     color: colors.textMuted,

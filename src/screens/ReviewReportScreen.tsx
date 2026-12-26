@@ -1,0 +1,360 @@
+import React, { useState } from 'react';
+import { Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import {
+  AppIcon,
+  Button,
+  Card,
+  SafetyBanner,
+  StatusBadge,
+} from '../components';
+import { getCategoryMeta } from '../constants/categories';
+import { useAuth } from '../features/auth/AuthContext';
+import { clearReportDraft } from '../features/reports/reportDraftStorage';
+import { useReports } from '../features/reports/ReportsContext';
+import { ContactPreference } from '../features/reports/types';
+import { RootStackParamList } from '../navigation/types';
+import { colors, radius, spacing, typography } from '../theme';
+
+type ReviewReportScreenProps = NativeStackScreenProps<
+  RootStackParamList,
+  'ReviewReport'
+>;
+
+const CONTACT_LABELS: Record<ContactPreference, string> = {
+  in_app_message: 'In-App Findora Message',
+  phone_masked: 'Phone / Text Note',
+  community_desk: 'Local Community Desk',
+};
+
+export function ReviewReportScreen({
+  route,
+  navigation,
+}: ReviewReportScreenProps) {
+  const { draft } = route.params;
+  const { user } = useAuth();
+  const { addReport } = useReports();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const categoryMeta = getCategoryMeta(draft.category);
+  const displayReporter = draft.privacySettings.showReporterName
+    ? draft.reporterName || 'Neighbour'
+    : 'Verified Neighbour (Hidden)';
+
+  const handleConfirmSubmit = async () => {
+    setIsSubmitting(true);
+    try {
+      addReport(draft);
+      await clearReportDraft(user?.id);
+      Alert.alert(
+        'Report Published',
+        'Your neighbourhood report is now live on the Findora feed.',
+        [
+          {
+            text: 'View Feed',
+            onPress: () =>
+              navigation.navigate('MainTabs', { screen: 'Feed' }),
+          },
+        ]
+      );
+      navigation.navigate('MainTabs', { screen: 'Feed' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <SafetyBanner
+        title="Review Before Submitting"
+        description="Double-check your item details, approximate location, and privacy preferences before posting to neighbours."
+        tone="info"
+      />
+
+      <Card variant="elevated" style={styles.previewCard}>
+        <View style={styles.topRow}>
+          <StatusBadge type={draft.type} status="open" />
+          <View style={styles.categoryChip}>
+            <AppIcon
+              name={categoryMeta.iconName}
+              size="xs"
+              color={colors.primaryDark}
+            />
+            <Text style={[typography.caption, styles.categoryText]}>
+              {categoryMeta.label}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={[typography.screenTitle, styles.title]}>{draft.title}</Text>
+
+        <Text style={[typography.body, styles.description]}>
+          {draft.description}
+        </Text>
+
+        {draft.imageUris.length > 0 ? (
+          <View style={styles.imagesSection}>
+            <Text style={[typography.label, styles.subLabel]}>
+              Attached Photos ({draft.imageUris.length})
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.imageRow}
+            >
+              {draft.imageUris.map((uri) => (
+                <Image key={uri} source={{ uri }} style={styles.previewImage} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        <View style={styles.divider} />
+
+        <View style={styles.metaList}>
+          <View style={styles.metaRow}>
+            <AppIcon
+              name="calendar-outline"
+              size="sm"
+              color={colors.primary}
+            />
+            <Text style={[typography.body, styles.metaText]}>
+              Date {draft.type === 'lost' ? 'lost' : 'found'}:{' '}
+              {draft.dateOccurred}
+              {draft.timeOfDay ? ` (${draft.timeOfDay})` : ''}
+            </Text>
+          </View>
+
+          <View style={styles.metaRow}>
+            <AppIcon
+              name="location-outline"
+              size="sm"
+              color={colors.primary}
+            />
+            <Text style={[typography.body, styles.metaText]}>
+              {draft.neighbourhood} · {draft.locationHint}
+            </Text>
+          </View>
+
+          <View style={styles.metaRow}>
+            <AppIcon name="person-outline" size="sm" color={colors.primary} />
+            <Text style={[typography.body, styles.metaText]}>
+              Reporter: {displayReporter}
+            </Text>
+          </View>
+
+          <View style={styles.metaRow}>
+            <AppIcon
+              name="chatbubble-outline"
+              size="sm"
+              color={colors.primary}
+            />
+            <Text style={[typography.body, styles.metaText]}>
+              {CONTACT_LABELS[draft.contactPreference]}
+              {draft.contactHint ? ` · ${draft.contactHint}` : ''}
+            </Text>
+          </View>
+
+          {draft.rewardOffered ? (
+            <View style={styles.rewardBox}>
+              <AppIcon name="gift-outline" size="sm" color={colors.warningText} />
+              <Text style={[typography.label, styles.rewardText]}>
+                Reward Offered: {draft.rewardAmount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </Card>
+
+      <Card variant="outlined" style={styles.privacyCard}>
+        <Text style={[typography.cardTitle, styles.privacyTitle]}>
+          Privacy Summary
+        </Text>
+        <View style={styles.privacyRow}>
+          <AppIcon
+            name={
+              draft.privacySettings.hideExactAddress
+                ? 'checkmark-circle'
+                : 'alert-circle-outline'
+            }
+            size="sm"
+            color={
+              draft.privacySettings.hideExactAddress
+                ? colors.foundText
+                : colors.warningText
+            }
+          />
+          <Text style={[typography.body, styles.privacyItem]}>
+            {draft.privacySettings.hideExactAddress
+              ? 'Approximate area only (exact address hidden)'
+              : 'Exact location note visible'}
+          </Text>
+        </View>
+        <View style={styles.privacyRow}>
+          <AppIcon
+            name="person-circle-outline"
+            size="sm"
+            color={colors.primary}
+          />
+          <Text style={[typography.body, styles.privacyItem]}>
+            {draft.privacySettings.showReporterName
+              ? `Display name shown (${draft.reporterName || 'Neighbour'})`
+              : 'Display name hidden from public feed'}
+          </Text>
+        </View>
+        <View style={styles.privacyRow}>
+          <AppIcon
+            name="chatbubbles-outline"
+            size="sm"
+            color={colors.primary}
+          />
+          <Text style={[typography.body, styles.privacyItem]}>
+            {draft.privacySettings.allowPublicComments
+              ? 'Neighbour sightings & tips enabled'
+              : 'Public comments disabled (direct contact only)'}
+          </Text>
+        </View>
+      </Card>
+
+      <View style={styles.actionsRow}>
+        <View style={styles.editCol}>
+          <Button
+            label="Edit"
+            leftIcon="create-outline"
+            variant="outline"
+            disabled={isSubmitting}
+            onPress={() => navigation.goBack()}
+          />
+        </View>
+        <View style={styles.submitCol}>
+          <Button
+            label="Submit Report"
+            leftIcon="paper-plane-outline"
+            loading={isSubmitting}
+            onPress={() => {
+              void handleConfirmSubmit();
+            }}
+          />
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  previewCard: {
+    gap: spacing.md,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  categoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  categoryText: {
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+  title: {
+    color: colors.textPrimary,
+  },
+  description: {
+    color: colors.textSecondary,
+  },
+  imagesSection: {
+    gap: spacing.xs,
+  },
+  subLabel: {
+    color: colors.textSecondary,
+  },
+  imageRow: {
+    gap: spacing.sm,
+  },
+  previewImage: {
+    width: 96,
+    height: 96,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.borderSubtle,
+  },
+  metaList: {
+    gap: spacing.sm,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  metaText: {
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  rewardBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm + 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.warningBg,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
+    marginTop: spacing.xs,
+  },
+  rewardText: {
+    color: colors.warningText,
+    flex: 1,
+  },
+  privacyCard: {
+    gap: spacing.sm,
+  },
+  privacyTitle: {
+    color: colors.textPrimary,
+    marginBottom: spacing.xxs,
+  },
+  privacyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  privacyItem: {
+    color: colors.textSecondary,
+    flex: 1,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  editCol: {
+    flex: 1,
+  },
+  submitCol: {
+    flex: 2,
+  },
+});

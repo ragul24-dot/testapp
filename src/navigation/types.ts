@@ -1,5 +1,5 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
-import { ReportType } from '../features/reports/types';
+import { CreateReportInput, ReportType } from '../features/reports/types';
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -15,6 +15,7 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   ReportDetail: { reportId: string };
+  ReviewReport: { draft: CreateReportInput };
   Notifications: undefined;
   DesignSystem: undefined;
 };

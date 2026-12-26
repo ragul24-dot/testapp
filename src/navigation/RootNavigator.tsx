@@ -7,6 +7,7 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { ReportDetailScreen } from '../screens/ReportDetailScreen';
+import { ReviewReportScreen } from '../screens/ReviewReportScreen';
 import { SignUpScreen } from '../screens/SignUpScreen';
 import { colors } from '../theme';
 import { MainTabNavigator } from './MainTabNavigator';
@@ -65,6 +66,11 @@ export function RootNavigator() {
         name="ReportDetail"
         component={ReportDetailScreen}
         options={{ title: 'Report Details' }}
+      />
+      <AppStack.Screen
+        name="ReviewReport"
+        component={ReviewReportScreen}
+        options={{ title: 'Review Report' }}
       />
       <AppStack.Screen
         name="Notifications"

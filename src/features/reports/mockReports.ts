@@ -1,3 +1,4 @@
+import { getLocalIsoDate } from './reportValidation';
 import { LostFoundReport } from './types';
 
 const now = Date.now();
@@ -13,9 +14,20 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
       'Friendly indoor cat named Milo slipped out near the corner bakery around 7:30 AM. Wearing a reflective blue collar without a bell.',
     neighbourhood: 'Oakwood Park',
     locationHint: 'Near Elm St & 4th Ave Bakery',
+    dateOccurred: getLocalIsoDate(0),
+    timeOfDay: 'morning',
     reportedAt: new Date(now - 35 * 60_000).toISOString(),
     reporterName: 'Ananya R.',
-    contactHint: 'DM or call local community desk #14',
+    contactPreference: 'in_app_message',
+    contactHint: 'Message via Findora or corner bakery notice board',
+    imageUris: [],
+    rewardOffered: true,
+    rewardAmount: '$50 thank-you reward',
+    privacySettings: {
+      hideExactAddress: true,
+      showReporterName: true,
+      allowPublicComments: true,
+    },
   },
   {
     id: 'rep-2',
@@ -27,9 +39,19 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
       'Found on the wooden bench beside the north playground gate. Has a small green rubber sleeve on one key and a blank brass tag.',
     neighbourhood: 'Oakwood Park',
     locationHint: 'North Playground Bench',
+    dateOccurred: getLocalIsoDate(0),
+    timeOfDay: 'morning',
     reportedAt: new Date(now - 3 * 3_600_000).toISOString(),
     reporterName: 'Karthik M.',
+    contactPreference: 'community_desk',
     contactHint: 'Left with park security kiosk',
+    imageUris: [],
+    rewardOffered: false,
+    privacySettings: {
+      hideExactAddress: true,
+      showReporterName: true,
+      allowPublicComments: true,
+    },
   },
   {
     id: 'rep-3',
@@ -41,9 +63,19 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
       'Lost while cycling back from the grocery market. Contains transit pass and student ID.',
     neighbourhood: 'Maple Grove',
     locationHint: 'Maple Market bike rack',
+    dateOccurred: getLocalIsoDate(-1),
+    timeOfDay: 'evening',
     reportedAt: new Date(now - 7 * 3_600_000).toISOString(),
     reporterName: 'Dev P.',
+    contactPreference: 'in_app_message',
     contactHint: 'Reachable via Findora Neighbourhood Desk',
+    imageUris: [],
+    rewardOffered: false,
+    privacySettings: {
+      hideExactAddress: true,
+      showReporterName: true,
+      allowPublicComments: true,
+    },
   },
   {
     id: 'rep-4',
@@ -55,8 +87,18 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
       'Picked up near the bus shelter opposite Central Library. Returned to owner after serial check.',
     neighbourhood: 'Cedar Lane',
     locationHint: 'Central Library Bus Stop',
+    dateOccurred: getLocalIsoDate(-1),
+    timeOfDay: 'afternoon',
     reportedAt: new Date(now - 26 * 3_600_000).toISOString(),
     reporterName: 'Meera S.',
+    contactPreference: 'in_app_message',
     contactHint: 'Reunited with owner',
+    imageUris: [],
+    rewardOffered: false,
+    privacySettings: {
+      hideExactAddress: true,
+      showReporterName: true,
+      allowPublicComments: true,
+    },
   },
 ];

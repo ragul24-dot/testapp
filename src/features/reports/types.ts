@@ -10,6 +10,19 @@ export type ReportCategory =
   | 'documents'
   | 'other';
 
+export type ContactPreference =
+  | 'in_app_message'
+  | 'phone_masked'
+  | 'community_desk';
+
+export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
+
+export interface ReportPrivacySettings {
+  hideExactAddress: boolean;
+  showReporterName: boolean;
+  allowPublicComments: boolean;
+}
+
 export interface LostFoundReport {
   id: string;
   type: ReportType;
@@ -19,9 +32,16 @@ export interface LostFoundReport {
   description: string;
   neighbourhood: string;
   locationHint: string;
-  reportedAt: string;
+  dateOccurred: string; // YYYY-MM-DD
+  timeOfDay?: TimeOfDay;
+  reportedAt: string; // ISO-8601 UTC timestamp
   reporterName: string;
+  contactPreference: ContactPreference;
   contactHint: string;
+  imageUris: string[];
+  rewardOffered: boolean;
+  rewardAmount?: string;
+  privacySettings: ReportPrivacySettings;
 }
 
 export interface CreateReportInput {
@@ -31,6 +51,17 @@ export interface CreateReportInput {
   description: string;
   neighbourhood: string;
   locationHint: string;
+  dateOccurred: string;
+  timeOfDay?: TimeOfDay;
   reporterName: string;
+  contactPreference: ContactPreference;
   contactHint: string;
+  imageUris: string[];
+  rewardOffered: boolean;
+  rewardAmount?: string;
+  privacySettings: ReportPrivacySettings;
+}
+
+export interface ReportDraft extends CreateReportInput {
+  savedAt: string;
 }

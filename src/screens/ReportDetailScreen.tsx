@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   AppIcon,
@@ -12,7 +12,7 @@ import {
 import { getCategoryMeta } from '../constants/categories';
 import { useReports } from '../features/reports/ReportsContext';
 import { RootStackParamList } from '../navigation/types';
-import { colors, spacing, typography } from '../theme';
+import { colors, radius, spacing, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
 
 type ReportDetailScreenProps = NativeStackScreenProps<
@@ -44,6 +44,9 @@ export function ReportDetailScreen({
 
   const categoryMeta = getCategoryMeta(report.category);
   const isResolved = report.status === 'resolved';
+  const displayReporter = report.privacySettings.showReporterName
+    ? report.reporterName
+    : 'Verified Neighbour';
 
   return (
     <ScrollView
@@ -60,11 +63,31 @@ export function ReportDetailScreen({
 
       <Text style={[typography.screenTitle, styles.title]}>{report.title}</Text>
 
+      {report.imageUris.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.galleryRow}
+        >
+          {report.imageUris.map((uri) => (
+            <Image key={uri} source={{ uri }} style={styles.photo} />
+          ))}
+        </ScrollView>
+      ) : null}
+
       <Card variant="elevated" style={styles.infoCard}>
         <View style={styles.infoRow}>
           <AppIcon name={categoryMeta.iconName} size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
             Category: {categoryMeta.label}
+          </Text>
+        </View>
+        <View style={styles.infoRow}>
+          <AppIcon name="calendar-outline" size="sm" color={colors.primary} />
+          <Text style={[typography.body, styles.infoText]}>
+            Date {report.type === 'lost' ? 'lost' : 'found'}:{' '}
+            {report.dateOccurred}
+            {report.timeOfDay ? ` (${report.timeOfDay})` : ''}
           </Text>
         </View>
         <View style={styles.infoRow}>
@@ -76,15 +99,23 @@ export function ReportDetailScreen({
         <View style={styles.infoRow}>
           <AppIcon name="person-outline" size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
-            Posted by {report.reporterName}
+            Posted by {displayReporter}
           </Text>
         </View>
         <View style={styles.infoRow}>
           <AppIcon name="chatbubble-outline" size="sm" color={colors.primary} />
           <Text style={[typography.body, styles.infoText]}>
-            {report.contactHint}
+            {report.contactHint || 'Message via Findora'}
           </Text>
         </View>
+        {report.rewardOffered && report.rewardAmount ? (
+          <View style={styles.rewardBanner}>
+            <AppIcon name="gift-outline" size="sm" color={colors.warningText} />
+            <Text style={[typography.label, styles.rewardText]}>
+              Reward: {report.rewardAmount}
+            </Text>
+          </View>
+        ) : null}
       </Card>
 
       <View style={styles.detailsSection}>
@@ -133,6 +164,16 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
   },
+  galleryRow: {
+    gap: spacing.sm,
+  },
+  photo: {
+    width: 160,
+    height: 120,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
   infoCard: {
     gap: spacing.md,
   },
@@ -143,6 +184,20 @@ const styles = StyleSheet.create({
   },
   infoText: {
     color: colors.textPrimary,
+    flex: 1,
+  },
+  rewardBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm + 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.warningBg,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
+  },
+  rewardText: {
+    color: colors.warningText,
     flex: 1,
   },
   detailsSection: {
