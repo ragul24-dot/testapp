@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   AppIcon,
   Button,
   Card,
+  PhotoGallery,
   SafetyBanner,
   StatusBadge,
 } from '../components';
@@ -106,17 +107,9 @@ export function ReviewReportScreen({
         {draft.imageUris.length > 0 ? (
           <View style={styles.imagesSection}>
             <Text style={[typography.label, styles.subLabel]}>
-              Attached Photos ({draft.imageUris.length})
+              Attached Photos ({draft.imageUris.length}) · Tap to preview
             </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.imageRow}
-            >
-              {draft.imageUris.map((uri) => (
-                <Image key={uri} source={{ uri }} style={styles.previewImage} />
-              ))}
-            </ScrollView>
+            <PhotoGallery uris={draft.imageUris} thumbnailSize={96} />
           </View>
         ) : null}
 
@@ -320,16 +313,6 @@ const styles = StyleSheet.create({
   },
   subLabel: {
     color: colors.textSecondary,
-  },
-  imageRow: {
-    gap: spacing.sm,
-  },
-  previewImage: {
-    width: 96,
-    height: 96,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
   },
   divider: {
     height: 1,

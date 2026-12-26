@@ -1,7 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,18 +12,19 @@ import {
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as ImagePicker from 'expo-image-picker';
 import {
   AppIcon,
   AppIconName,
   Button,
   Card,
   FormField,
+  ImageUploadSection,
   SafetyBanner,
   ScreenContainer,
 } from '../components';
 import { REPORT_CATEGORIES } from '../constants/categories';
 import { useAuth } from '../features/auth/AuthContext';
+import { ReportImageAttachment } from '../features/reports/imageUploadService';
 import {
   clearReportDraft,
   loadReportDraft,
@@ -137,7 +136,9 @@ export function CreateReportScreen({
   const [contactPreference, setContactPreference] =
     useState<ContactPreference>('in_app_message');
   const [contactHint, setContactHint] = useState('');
-  const [imageUris, setImageUris] = useState<string[]>([]);
+  const [imageAttachments, setImageAttachments] = useState<
+    ReportImageAttachment[]
+  >([]);
   const [rewardOffered, setRewardOffered] = useState(false);
   const [rewardAmount, setRewardAmount] = useState('');
   const [safeStorageStatus, setSafeStorageStatus] =
@@ -158,6 +159,16 @@ export function CreateReportScreen({
   const [isDraftHydrated, setIsDraftHydrated] = useState(false);
 
   const isFoundReport = type === 'found';
+  const hasUploadingImage = useMemo(
+    () => imageAttachments.some((item) => item.status === 'uploading'),
+    [imageAttachments]
+  );
+
+  const resolvedImageUris = useMemo(
+    () =>
+      imageAttachments.map((item) => item.uploadedUrl ?? item.localUri),
+    [imageAttachments]
+  );
 
   const buildInput = useCallback((): CreateReportInput => {
     return {
@@ -172,7 +183,7 @@ export function CreateReportScreen({
       reporterName: user?.fullName ?? 'Neighbour',
       contactPreference,
       contactHint,
-      imageUris,
+      imageUris: resolvedImageUris,
       rewardOffered: isFoundReport ? false : rewardOffered,
       rewardAmount: !isFoundReport && rewardOffered ? rewardAmount : undefined,
       safeStorageStatus: isFoundReport ? safeStorageStatus : undefined,
@@ -191,7 +202,7 @@ export function CreateReportScreen({
     user?.fullName,
     contactPreference,
     contactHint,
-    imageUris,
+    resolvedImageUris,
     isFoundReport,
     rewardOffered,
     rewardAmount,
@@ -225,7 +236,14 @@ export function CreateReportScreen({
         setLocationHint(saved.locationHint);
         setContactPreference(saved.contactPreference ?? 'in_app_message');
         setContactHint(saved.contactHint);
-        setImageUris(saved.imageUris ?? []);
+        setImageAttachments(
+          (saved.imageUris ?? []).map((uri, index) => ({
+            id: `restored_${index}_${Date.now()}`,
+            localUri: uri,
+            uploadedUrl: uri,
+            status: 'uploaded',
+          }))
+        );
         setRewardOffered(Boolean(saved.rewardOffered));
         setRewardAmount(saved.rewardAmount ?? '');
         setSafeStorageStatus(saved.safeStorageStatus ?? 'with_finder');
@@ -247,7 +265,7 @@ export function CreateReportScreen({
         setLocationHint('');
         setContactPreference('in_app_message');
         setContactHint('');
-        setImageUris([]);
+        setImageAttachments([]);
         setRewardOffered(false);
         setRewardAmount('');
         setSafeStorageStatus('with_finder');
@@ -272,7 +290,7 @@ export function CreateReportScreen({
       description.trim().length > 0 ||
       locationHint.trim().length > 0 ||
       pickupInstructions.trim().length > 0 ||
-      imageUris.length > 0;
+      resolvedImageUris.length > 0;
 
     if (!hasContent) {
       return;
@@ -295,7 +313,7 @@ export function CreateReportScreen({
     description,
     locationHint,
     pickupInstructions,
-    imageUris,
+    resolvedImageUris,
     buildInput,
     user?.id,
   ]);
@@ -322,7 +340,7 @@ export function CreateReportScreen({
     setLocationHint('');
     setContactPreference('in_app_message');
     setContactHint('');
-    setImageUris([]);
+    setImageAttachments([]);
     setRewardOffered(false);
     setRewardAmount('');
     setSafeStorageStatus('with_finder');
@@ -337,65 +355,12 @@ export function CreateReportScreen({
     setDraftRestored(false);
   };
 
-  const handlePickFromLibrary = async () => {
-    if (imageUris.length >= 3) {
-      Alert.alert('Photo limit reached', 'You can attach up to 3 photos.');
-      return;
-    }
-
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        'Permission needed',
-        'Please allow photo library access to attach an item photo.'
-      );
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      quality: 0.75,
-    });
-
-    if (!result.canceled && result.assets[0]?.uri) {
-      setImageUris((prev) => [...prev, result.assets[0].uri].slice(0, 3));
-      if (errors.imageUris) {
-        setErrors((prev) => ({ ...prev, imageUris: undefined }));
-      }
-    }
-  };
-
-  const handleTakePhoto = async () => {
-    if (imageUris.length >= 3) {
-      Alert.alert('Photo limit reached', 'You can attach up to 3 photos.');
-      return;
-    }
-
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        'Camera permission needed',
-        'Please allow camera access to take a photo of the item.'
-      );
-      return;
-    }
-
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      quality: 0.75,
-    });
-
-    if (!result.canceled && result.assets[0]?.uri) {
-      setImageUris((prev) => [...prev, result.assets[0].uri].slice(0, 3));
-    }
-  };
-
-  const handleRemoveImage = (uriToRemove: string) => {
-    setImageUris((prev) => prev.filter((uri) => uri !== uriToRemove));
-  };
-
   const handleReviewPress = async () => {
+    if (hasUploadingImage) {
+      setFormErrorBanner('Please wait for photo uploads to finish.');
+      return;
+    }
+
     const input = buildInput();
     const validationErrors = validateReportInput(input);
     setErrors(validationErrors);
@@ -751,62 +716,16 @@ export function CreateReportScreen({
             <Text style={[typography.sectionTitle, styles.cardHeading]}>
               3. Item Photos (Optional)
             </Text>
-            <Text style={[typography.caption, styles.sectionHelper]}>
-              {isFoundReport
-                ? 'Cover or blur any card numbers, addresses, or ID photos before uploading (max 3).'
-                : 'Attach up to 3 clear photos. Avoid showing ID numbers or barcodes.'}
-            </Text>
-
-            <View style={styles.photoActionsRow}>
-              <View style={styles.photoBtnHalf}>
-                <Button
-                  label="Choose Photo"
-                  leftIcon="images-outline"
-                  variant="outline"
-                  size="sm"
-                  onPress={() => {
-                    void handlePickFromLibrary();
-                  }}
-                />
-              </View>
-              <View style={styles.photoBtnHalf}>
-                <Button
-                  label="Take Photo"
-                  leftIcon="camera-outline"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => {
-                    void handleTakePhoto();
-                  }}
-                />
-              </View>
-            </View>
-
-            {imageUris.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.thumbRow}
-              >
-                {imageUris.map((uri) => (
-                  <View key={uri} style={styles.thumbWrap}>
-                    <Image source={{ uri }} style={styles.thumbImage} />
-                    <Pressable
-                      onPress={() => handleRemoveImage(uri)}
-                      style={styles.removePhotoBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Remove photo"
-                    >
-                      <AppIcon
-                        name="close"
-                        size="xs"
-                        color={colors.textOnPrimary}
-                      />
-                    </Pressable>
-                  </View>
-                ))}
-              </ScrollView>
-            ) : null}
+            <ImageUploadSection
+              attachments={imageAttachments}
+              onChange={setImageAttachments}
+              helperText={
+                isFoundReport
+                  ? 'Cover or blur any card numbers, addresses, or ID photos before uploading. Tap a photo to preview, replace, or delete.'
+                  : 'Attach up to 3 clear photos. Tap any thumbnail to preview, replace, or delete.'
+              }
+              errorText={errors.imageUris}
+            />
           </Card>
 
           {isFoundReport ? (
@@ -1086,8 +1005,9 @@ export function CreateReportScreen({
             </View>
             <View style={styles.reviewCol}>
               <Button
-                label="Review Report"
+                label={hasUploadingImage ? 'Uploading Photo...' : 'Review Report'}
                 rightIcon="arrow-forward-outline"
+                loading={hasUploadingImage}
                 onPress={() => {
                   void handleReviewPress();
                 }}

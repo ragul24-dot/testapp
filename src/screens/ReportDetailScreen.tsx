@@ -1,11 +1,12 @@
 import React from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   AppIcon,
   Button,
   Card,
   EmptyState,
+  PhotoGallery,
   SafetyBanner,
   StatusBadge,
 } from '../components';
@@ -72,15 +73,7 @@ export function ReportDetailScreen({
       <Text style={[typography.screenTitle, styles.title]}>{report.title}</Text>
 
       {report.imageUris.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.galleryRow}
-        >
-          {report.imageUris.map((uri) => (
-            <Image key={uri} source={{ uri }} style={styles.photo} />
-          ))}
-        </ScrollView>
+        <PhotoGallery uris={report.imageUris} thumbnailSize={140} />
       ) : null}
 
       <Card variant="elevated" style={styles.infoCard}>
@@ -194,16 +187,6 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-  },
-  galleryRow: {
-    gap: spacing.sm,
-  },
-  photo: {
-    width: 160,
-    height: 120,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
   },
   infoCard: {
     gap: spacing.md,
