@@ -193,6 +193,7 @@ export function CreateReportScreen({
       approxCoordinates,
       dateOccurred,
       timeOfDay,
+      reporterId: user?.id,
       reporterName: user?.fullName ?? 'Neighbour',
       contactPreference,
       contactHint,
@@ -201,7 +202,12 @@ export function CreateReportScreen({
       rewardAmount: !isFoundReport && rewardOffered ? rewardAmount : undefined,
       safeStorageStatus: isFoundReport ? safeStorageStatus : undefined,
       pickupInstructions: isFoundReport ? pickupInstructions : undefined,
-      privacySettings,
+      privacySettings: {
+        ...privacySettings,
+        showReporterName:
+          user?.privacyPreferences?.showDisplayNamePublicly ??
+          privacySettings.showReporterName,
+      },
     };
   }, [
     type,
@@ -214,7 +220,9 @@ export function CreateReportScreen({
     approxCoordinates,
     dateOccurred,
     timeOfDay,
+    user?.id,
     user?.fullName,
+    user?.privacyPreferences?.showDisplayNamePublicly,
     contactPreference,
     contactHint,
     resolvedImageUris,

@@ -1,16 +1,26 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo } from 'react';
+import {
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   AppIcon,
+  AppIconName,
   Button,
   Card,
   SafetyBanner,
   ScreenContainer,
 } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
+import { pickImageFromGallery } from '../features/reports/imageUploadService';
 import { useReports } from '../features/reports/ReportsContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, typography } from '../theme';
@@ -20,17 +30,82 @@ type ProfileScreenProps = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
-export function ProfileScreen({ navigation }: ProfileScreenProps) {
-  const { user, logout, replayOnboarding, isAuthenticating } = useAuth();
-  const { reports } = useReports();
+function getInitials(name?: string): string {
+  const parts = (name ?? '').trim().split(/\s+/);
+  if (!parts[0]) {
+    return 'FN';
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
 
-  const totalCount = reports.length;
-  const openLostCount = reports.filter(
-    (item) => item.type === 'lost' && item.status === 'open'
-  ).length;
-  const reunitedCount = reports.filter(
-    (item) => item.status === 'resolved'
-  ).length;
+export function ProfileScreen({ navigation }: ProfileScreenProps) {
+  const { user, updateProfile, logout, replayOnboarding, isAuthenticating } =
+    useAuth();
+  const { reports, savedReportIds } = useReports();
+
+  const { createdCount, recoveriesCount } = useMemo(() => {
+    const userId = user?.id;
+    const userName = user?.fullName.trim().toLowerCase();
+
+    const created = reports.filter(
+      (report) =>
+        (userId && report.reporterId === userId) ||
+        (userName && report.reporterName.trim().toLowerCase() === userName)
+    );
+
+    return {
+      createdCount: created.length,
+      recoveriesCount: created.filter((item) => item.status === 'resolved')
+        .length,
+    };
+  }, [reports, user?.id, user?.fullName]);
+
+  const savedCount = savedReportIds.length;
+
+  const handleChangeAvatar = async () => {
+    const result = await pickImageFromGallery();
+    if (result.error) {
+      Alert.alert('Profile Photo', result.error);
+      return;
+    }
+    if (!result.cancelled && result.asset?.uri) {
+      await updateProfile({ profileImageUri: result.asset.uri });
+    }
+  };
+
+  const menuItems: {
+    title: string;
+    subtitle: string;
+    icon: AppIconName;
+    onPress: () => void;
+  }[] = [
+    {
+      title: 'My Reports & Recoveries',
+      subtitle: `${createdCount} created · ${recoveriesCount} reunited`,
+      icon: 'document-text-outline',
+      onPress: () =>
+        navigation.navigate('MyReports', { initialFilter: 'all' }),
+    },
+    {
+      title: 'Saved Reports',
+      subtitle: `${savedCount} bookmarked neighbourhood ${savedCount === 1 ? 'post' : 'posts'}`,
+      icon: 'bookmark-outline',
+      onPress: () => navigation.navigate('SavedReports'),
+    },
+    {
+      title: 'Account & Privacy Settings',
+      subtitle: 'Display name, neighbourhood, photo & contact consent',
+      icon: 'settings-outline',
+      onPress: () => navigation.navigate('AccountSettings'),
+    },
+  ];
+
+  const hasConsent =
+    user?.privacyPreferences?.shareEmailWithMatches ||
+    user?.privacyPreferences?.sharePhoneWithMatches;
 
   return (
     <ScreenContainer>
@@ -39,53 +114,174 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
         showsVerticalScrollIndicator={false}
       >
         <Card variant="elevated" style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <AppIcon name="compass-outline" size="xl" color={colors.primary} />
-          </View>
-          <Text style={[typography.sectionTitle, styles.name]}>
+          <Pressable
+            onPress={() => {
+              void handleChangeAvatar();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Update profile photo"
+            style={styles.avatarContainer}
+          >
+            {user?.profileImageUri ? (
+              <Image
+                source={{ uri: user.profileImageUri }}
+                style={styles.avatarImage}
+              />
+            ) : (
+              <View style={styles.avatarPlaceholder}>
+                <Text style={[typography.screenTitle, styles.initialsText]}>
+                  {getInitials(user?.fullName)}
+                </Text>
+              </View>
+            )}
+            <View style={styles.editAvatarBadge}>
+              <AppIcon
+                name="camera"
+                size="xs"
+                color={colors.textOnPrimary}
+              />
+            </View>
+          </Pressable>
+
+          <Text style={[typography.screenTitle, styles.name]}>
             {user?.fullName ?? 'Neighbour'}
           </Text>
-          <Text style={[typography.body, styles.email]}>
-            {user?.email ?? ''}
-          </Text>
-          <View style={styles.zonePill}>
-            <AppIcon name="location-outline" size="xs" color={colors.primaryDark} />
-            <Text style={[typography.caption, styles.zoneText]}>
-              {user?.neighbourhood ?? 'Oakwood Neighbourhood'}
-            </Text>
+
+          <View style={styles.badgesRow}>
+            <View
+              style={[
+                styles.verificationPill,
+                user?.isVerified ? styles.verifiedPill : styles.unverifiedPill,
+              ]}
+            >
+              <AppIcon
+                name={
+                  user?.isVerified
+                    ? 'shield-checkmark'
+                    : 'alert-circle-outline'
+                }
+                size="xs"
+                color={user?.isVerified ? colors.foundText : colors.warningText}
+              />
+              <Text
+                style={[
+                  typography.caption,
+                  {
+                    color: user?.isVerified
+                      ? colors.foundText
+                      : colors.warningText,
+                    fontWeight: '700',
+                  },
+                ]}
+              >
+                {user?.isVerified ? 'Verified Neighbour' : 'Unverified'}
+              </Text>
+            </View>
+
+            <View style={styles.zonePill}>
+              <AppIcon
+                name="location-outline"
+                size="xs"
+                color={colors.primaryDark}
+              />
+              <Text style={[typography.caption, styles.zoneText]}>
+                {user?.neighbourhood ?? 'Oakwood Park'}
+              </Text>
+            </View>
           </View>
+
+          <Text style={[typography.caption, styles.privacySubtext]}>
+            {hasConsent
+              ? 'Contact sharing enabled only for approved matches'
+              : 'Private email & phone hidden from public view by default'}
+          </Text>
         </Card>
 
         <View style={styles.statsRow}>
-          <Card variant="outlined" style={styles.statBox}>
+          <Card
+            variant="outlined"
+            onPress={() =>
+              navigation.navigate('MyReports', { initialFilter: 'all' })
+            }
+            accessibilityLabel={`${createdCount} reports created`}
+            style={styles.statBox}
+          >
             <Text style={[typography.screenTitle, styles.statValue]}>
-              {totalCount}
+              {createdCount}
             </Text>
             <Text style={[typography.caption, styles.statLabel]}>
-              Total Reports
+              Reports Created
             </Text>
           </Card>
-          <Card variant="outlined" style={styles.statBox}>
+
+          <Card
+            variant="outlined"
+            onPress={() =>
+              navigation.navigate('MyReports', { initialFilter: 'resolved' })
+            }
+            accessibilityLabel={`${recoveriesCount} successful recoveries`}
+            style={styles.statBox}
+          >
             <Text style={[typography.screenTitle, styles.statValue]}>
-              {openLostCount}
+              {recoveriesCount}
             </Text>
             <Text style={[typography.caption, styles.statLabel]}>
-              Active Lost
+              Recoveries
             </Text>
           </Card>
-          <Card variant="outlined" style={styles.statBox}>
+
+          <Card
+            variant="outlined"
+            onPress={() => navigation.navigate('SavedReports')}
+            accessibilityLabel={`${savedCount} saved reports`}
+            style={styles.statBox}
+          >
             <Text style={[typography.screenTitle, styles.statValue]}>
-              {reunitedCount}
+              {savedCount}
             </Text>
             <Text style={[typography.caption, styles.statLabel]}>
-              Reunited
+              Saved Reports
             </Text>
           </Card>
         </View>
 
+        <View style={styles.menuList}>
+          {menuItems.map((item) => (
+            <Card
+              key={item.title}
+              variant="elevated"
+              onPress={item.onPress}
+              style={styles.menuCard}
+            >
+              <View style={styles.menuRow}>
+                <View style={styles.menuIconWrap}>
+                  <AppIcon
+                    name={item.icon}
+                    size="md"
+                    color={colors.primaryDark}
+                  />
+                </View>
+                <View style={styles.menuTextCol}>
+                  <Text style={[typography.cardTitle, styles.menuTitle]}>
+                    {item.title}
+                  </Text>
+                  <Text style={[typography.caption, styles.menuSubtitle]}>
+                    {item.subtitle}
+                  </Text>
+                </View>
+                <AppIcon
+                  name="chevron-forward"
+                  size="sm"
+                  color={colors.textMuted}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+
         <SafetyBanner
-          title="Secure Session Active"
-          description="Your Findora session is encrypted on-device. Log out anytime when switching devices."
+          title="Contact Privacy Protected"
+          description="Your email and phone number are never exposed to other users unless you grant explicit consent in Account Settings."
           tone="trust"
         />
 
@@ -96,13 +292,6 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
           onPress={() => {
             void replayOnboarding();
           }}
-        />
-
-        <Button
-          label="View Design System"
-          leftIcon="color-palette-outline"
-          variant="outline"
-          onPress={() => navigation.navigate('DesignSystem')}
         />
 
         <Button
@@ -128,29 +317,74 @@ const styles = StyleSheet.create({
   profileCard: {
     padding: spacing.xl,
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
-  avatar: {
-    width: 64,
-    height: 64,
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: spacing.xs,
+  },
+  avatarImage: {
+    width: 84,
+    height: 84,
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: colors.primaryLight,
+  },
+  avatarPlaceholder: {
+    width: 84,
+    height: 84,
     borderRadius: radius.full,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
+  },
+  initialsText: {
+    color: colors.primaryDark,
+  },
+  editAvatarBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   name: {
     color: colors.textPrimary,
-  },
-  email: {
-    color: colors.textSecondary,
     textAlign: 'center',
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  verificationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
+  verifiedPill: {
+    backgroundColor: colors.foundBg,
+    borderColor: colors.foundBorder,
+  },
+  unverifiedPill: {
+    backgroundColor: colors.warningBg,
+    borderColor: colors.warningBorder,
   },
   zonePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginTop: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radius.full,
@@ -161,6 +395,10 @@ const styles = StyleSheet.create({
   zoneText: {
     color: colors.primaryDark,
     fontWeight: '600',
+  },
+  privacySubtext: {
+    color: colors.textMuted,
+    textAlign: 'center',
   },
   statsRow: {
     flexDirection: 'row',
@@ -178,5 +416,34 @@ const styles = StyleSheet.create({
   statLabel: {
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  menuList: {
+    gap: spacing.sm,
+  },
+  menuCard: {
+    padding: spacing.md,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  menuIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  menuTitle: {
+    color: colors.textPrimary,
+  },
+  menuSubtitle: {
+    color: colors.textMuted,
   },
 });

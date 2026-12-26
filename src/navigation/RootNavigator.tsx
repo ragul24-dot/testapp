@@ -2,12 +2,15 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LoadingState, ScreenContainer } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
+import { AccountSettingsScreen } from '../screens/AccountSettingsScreen';
 import { DesignSystemScreen } from '../screens/DesignSystemScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { MyReportsScreen } from '../screens/MyReportsScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { ReportDetailScreen } from '../screens/ReportDetailScreen';
 import { ReviewReportScreen } from '../screens/ReviewReportScreen';
+import { SavedReportsScreen } from '../screens/SavedReportsScreen';
 import { SignUpScreen } from '../screens/SignUpScreen';
 import { colors } from '../theme';
 import { MainTabNavigator } from './MainTabNavigator';
@@ -76,6 +79,21 @@ export function RootNavigator() {
         name="Notifications"
         component={NotificationsScreen}
         options={{ title: 'Notifications' }}
+      />
+      <AppStack.Screen
+        name="MyReports"
+        component={MyReportsScreen}
+        options={{ title: 'My Reports & Recoveries' }}
+      />
+      <AppStack.Screen
+        name="SavedReports"
+        component={SavedReportsScreen}
+        options={{ title: 'Saved Reports' }}
+      />
+      <AppStack.Screen
+        name="AccountSettings"
+        component={AccountSettingsScreen}
+        options={{ title: 'Account Settings' }}
       />
       <AppStack.Screen
         name="DesignSystem"

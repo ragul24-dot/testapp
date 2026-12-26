@@ -1,10 +1,34 @@
+export interface UserPrivacyPreferences {
+  shareEmailWithMatches: boolean;
+  sharePhoneWithMatches: boolean;
+  showDisplayNamePublicly: boolean;
+  nearbyAlertsEnabled: boolean;
+}
+
+export const DEFAULT_USER_PRIVACY: UserPrivacyPreferences = {
+  shareEmailWithMatches: false,
+  sharePhoneWithMatches: false,
+  showDisplayNamePublicly: true,
+  nearbyAlertsEnabled: true,
+};
+
 export interface AuthUser {
   id: string;
   fullName: string;
   email: string;
   neighbourhood: string;
+  profileImageUri?: string;
+  isVerified: boolean;
+  privacyPreferences: UserPrivacyPreferences;
   hasCompletedOnboarding: boolean;
   createdAt: string;
+}
+
+export interface UpdateProfileInput {
+  fullName?: string;
+  neighbourhood?: string;
+  profileImageUri?: string | null;
+  privacyPreferences?: UserPrivacyPreferences;
 }
 
 export interface AuthSession {

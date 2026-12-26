@@ -11,9 +11,11 @@ import {
 import {
   AuthSession,
   AuthUser,
+  DEFAULT_USER_PRIVACY,
   LoginInput,
   SignUpInput,
   StoredAccountRecord,
+  UpdateProfileInput,
 } from './types';
 
 const SESSION_KEY = 'findora_auth_session_v1';
@@ -80,6 +82,15 @@ async function createSession(userId: string): Promise<AuthSession> {
   return session;
 }
 
+function hydrateUserDefaults(rawUser: AuthUser, onboardingDone: boolean): AuthUser {
+  return {
+    ...rawUser,
+    isVerified: rawUser.isVerified ?? true,
+    privacyPreferences: rawUser.privacyPreferences ?? DEFAULT_USER_PRIVACY,
+    hasCompletedOnboarding: onboardingDone,
+  };
+}
+
 export const authService = {
   async signUp(
     input: SignUpInput
@@ -109,6 +120,8 @@ export const authService = {
       fullName: input.fullName.trim(),
       email: normalizedEmail,
       neighbourhood: input.neighbourhood.trim(),
+      isVerified: true,
+      privacyPreferences: DEFAULT_USER_PRIVACY,
       hasCompletedOnboarding: false,
       createdAt: new Date().toISOString(),
     };
@@ -145,10 +158,7 @@ export const authService = {
       account.user.hasCompletedOnboarding ||
       (await loadOnboardingCompleted(account.user.id));
 
-    const hydratedUser: AuthUser = {
-      ...account.user,
-      hasCompletedOnboarding: onboardingDone,
-    };
+    const hydratedUser = hydrateUserDefaults(account.user, onboardingDone);
 
     const session = await createSession(hydratedUser.id);
     return { user: hydratedUser, session };
@@ -189,10 +199,7 @@ export const authService = {
       (await loadOnboardingCompleted(match.user.id));
 
     return {
-      user: {
-        ...match.user,
-        hasCompletedOnboarding: onboardingDone,
-      },
+      user: hydrateUserDefaults(match.user, onboardingDone),
       session,
     };
   },
@@ -246,6 +253,50 @@ export const authService = {
     };
     await writeAccounts(accounts);
     await saveOnboardingCompleted(userId, false);
+
+    return updatedUser;
+  },
+
+  async updateProfile(
+    userId: string,
+    updates: UpdateProfileInput
+  ): Promise<AuthUser> {
+    await delay(250);
+
+    const accounts = await readAccounts();
+    const index = accounts.findIndex((record) => record.user.id === userId);
+    if (index === -1) {
+      throw new AuthServiceError('Unable to locate user profile.');
+    }
+
+    const current = hydrateUserDefaults(
+      accounts[index].user,
+      accounts[index].user.hasCompletedOnboarding
+    );
+
+    const updatedUser: AuthUser = {
+      ...current,
+      fullName:
+        updates.fullName && updates.fullName.trim().length >= 2
+          ? updates.fullName.trim()
+          : current.fullName,
+      neighbourhood:
+        updates.neighbourhood && updates.neighbourhood.trim().length >= 2
+          ? updates.neighbourhood.trim()
+          : current.neighbourhood,
+      profileImageUri:
+        updates.profileImageUri === null
+          ? undefined
+          : updates.profileImageUri ?? current.profileImageUri,
+      privacyPreferences:
+        updates.privacyPreferences ?? current.privacyPreferences,
+    };
+
+    accounts[index] = {
+      ...accounts[index],
+      user: updatedUser,
+    };
+    await writeAccounts(accounts);
 
     return updatedUser;
   },

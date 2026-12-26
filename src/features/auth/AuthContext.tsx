@@ -7,7 +7,13 @@ import React, {
   useState,
 } from 'react';
 import { authService, AuthServiceError } from './authService';
-import { AuthSession, AuthUser, LoginInput, SignUpInput } from './types';
+import {
+  AuthSession,
+  AuthUser,
+  LoginInput,
+  SignUpInput,
+  UpdateProfileInput,
+} from './types';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -17,6 +23,7 @@ interface AuthContextValue {
   authError: string | null;
   signUp: (input: SignUpInput) => Promise<boolean>;
   login: (input: LoginInput) => Promise<boolean>;
+  updateProfile: (updates: UpdateProfileInput) => Promise<boolean>;
   completeOnboarding: (neighbourhood?: string) => Promise<void>;
   skipOnboarding: () => Promise<void>;
   replayOnboarding: () => Promise<void>;
@@ -137,6 +144,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(updatedUser);
   }, [user]);
 
+  const updateProfile = useCallback(
+    async (updates: UpdateProfileInput): Promise<boolean> => {
+      if (!user) {
+        return false;
+      }
+      setIsAuthenticating(true);
+      setAuthError(null);
+      try {
+        const updatedUser = await authService.updateProfile(user.id, updates);
+        setUser(updatedUser);
+        return true;
+      } catch (error) {
+        const message =
+          error instanceof AuthServiceError
+            ? error.message
+            : 'Unable to update profile settings.';
+        setAuthError(message);
+        return false;
+      } finally {
+        setIsAuthenticating(false);
+      }
+    },
+    [user]
+  );
+
   const logout = useCallback(async (): Promise<void> => {
     setIsAuthenticating(true);
     setAuthError(null);
@@ -162,6 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authError,
       signUp,
       login,
+      updateProfile,
       completeOnboarding,
       skipOnboarding,
       replayOnboarding,
@@ -176,6 +209,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authError,
       signUp,
       login,
+      updateProfile,
       completeOnboarding,
       skipOnboarding,
       replayOnboarding,

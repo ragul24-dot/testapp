@@ -51,6 +51,7 @@ export interface LostFoundReport {
   dateOccurred: string; // YYYY-MM-DD
   timeOfDay?: TimeOfDay;
   reportedAt: string; // ISO-8601 UTC timestamp
+  reporterId?: string;
   reporterName: string;
   contactPreference: ContactPreference;
   contactHint: string;
@@ -73,6 +74,7 @@ export interface CreateReportInput {
   approxCoordinates?: ApproxCoordinates;
   dateOccurred: string;
   timeOfDay?: TimeOfDay;
+  reporterId?: string;
   reporterName: string;
   contactPreference: ContactPreference;
   contactHint: string;

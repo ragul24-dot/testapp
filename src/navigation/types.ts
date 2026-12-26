@@ -18,5 +18,8 @@ export type RootStackParamList = {
   ReportDetail: { reportId: string };
   ReviewReport: { draft: CreateReportInput };
   Notifications: undefined;
+  MyReports: { initialFilter?: 'all' | 'open' | 'resolved' } | undefined;
+  SavedReports: undefined;
+  AccountSettings: undefined;
   DesignSystem: undefined;
 };
