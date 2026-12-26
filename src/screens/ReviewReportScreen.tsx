@@ -14,6 +14,7 @@ import { useAuth } from '../features/auth/AuthContext';
 import { useNotifications } from '../features/notifications/NotificationsContext';
 import { clearReportDraft } from '../features/reports/reportDraftStorage';
 import { useReports } from '../features/reports/ReportsContext';
+import { isActiveReportStatus } from '../features/reports/statusWorkflow';
 import { ContactPreference, SafeStorageStatus } from '../features/reports/types';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, typography } from '../theme';
@@ -60,7 +61,7 @@ export function ReviewReportScreen({
       const oppositeType = draft.type === 'lost' ? 'found' : 'lost';
       const potentialMatch = reports.find(
         (existing) =>
-          existing.status === 'open' &&
+          isActiveReportStatus(existing.status) &&
           existing.type === oppositeType &&
           existing.category === draft.category &&
           existing.neighbourhood.toLowerCase() ===

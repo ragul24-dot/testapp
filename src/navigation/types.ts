@@ -22,7 +22,7 @@ export type RootStackParamList = {
   Matches: undefined;
   Notifications: undefined;
   NotificationSettings: undefined;
-  MyReports: { initialFilter?: 'all' | 'open' | 'resolved' } | undefined;
+  MyReports: { initialFilter?: 'all' | 'active' | 'recovered' } | undefined;
   SavedReports: undefined;
   AccountSettings: undefined;
   DesignSystem: undefined;

@@ -42,6 +42,7 @@ import {
   SortOption,
 } from '../features/reports/feedFilters';
 import { findAllMatchSuggestions } from '../features/reports/matchingEngine';
+import { isActiveReportStatus } from '../features/reports/statusWorkflow';
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -118,7 +119,7 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
   }, [reports, currentNeighbourhood]);
 
   const openCount = useMemo(
-    () => reports.filter((item) => item.status === 'open').length,
+    () => reports.filter((item) => isActiveReportStatus(item.status)).length,
     [reports]
   );
 

@@ -4,6 +4,10 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { EmptyState, ReportCard } from '../components';
 import { useAuth } from '../features/auth/AuthContext';
 import { useReports } from '../features/reports/ReportsContext';
+import {
+  isActiveReportStatus,
+  isReportOwnedByUser,
+} from '../features/reports/statusWorkflow';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 
@@ -12,12 +16,12 @@ type MyReportsScreenProps = NativeStackScreenProps<
   'MyReports'
 >;
 
-type MyReportFilter = 'all' | 'open' | 'resolved';
+type MyReportFilter = 'all' | 'active' | 'recovered';
 
 const FILTERS: { id: MyReportFilter; label: string }[] = [
   { id: 'all', label: 'All Created' },
-  { id: 'open', label: 'Active' },
-  { id: 'resolved', label: 'Recovered' },
+  { id: 'active', label: 'Active' },
+  { id: 'recovered', label: 'Recovered' },
 ];
 
 export function MyReportsScreen({
@@ -31,22 +35,18 @@ export function MyReportsScreen({
   );
 
   const myReports = useMemo(() => {
-    const userId = user?.id;
-    const userName = user?.fullName.trim().toLowerCase();
-
     return reports.filter((report) => {
-      const isMine =
-        (userId && report.reporterId === userId) ||
-        (userName && report.reporterName.trim().toLowerCase() === userName);
-
-      if (!isMine) {
+      if (!isReportOwnedByUser(report, user?.id, user?.fullName)) {
         return false;
       }
 
       if (filter === 'all') {
         return true;
       }
-      return report.status === filter;
+      if (filter === 'active') {
+        return isActiveReportStatus(report.status);
+      }
+      return report.status === 'recovered';
     });
   }, [reports, user?.id, user?.fullName, filter]);
 
@@ -97,13 +97,13 @@ export function MyReportsScreen({
         ListEmptyComponent={
           <EmptyState
             title={
-              filter === 'resolved'
+              filter === 'recovered'
                 ? 'No recovered reports yet'
                 : 'No reports created yet'
             }
             subtitle={
-              filter === 'resolved'
-                ? 'Reports you mark as Reunited will appear here.'
+              filter === 'recovered'
+                ? 'Reports you mark as Recovered will appear here.'
                 : 'Post a lost or found item to share it with your neighbourhood.'
             }
             iconName="document-text-outline"

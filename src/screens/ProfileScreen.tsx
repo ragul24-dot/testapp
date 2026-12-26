@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../features/auth/AuthContext';
 import { pickImageFromGallery } from '../features/reports/imageUploadService';
 import { useReports } from '../features/reports/ReportsContext';
+import { isReportOwnedByUser } from '../features/reports/statusWorkflow';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, typography } from '../theme';
 
@@ -47,18 +48,13 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { reports, savedReportIds } = useReports();
 
   const { createdCount, recoveriesCount } = useMemo(() => {
-    const userId = user?.id;
-    const userName = user?.fullName.trim().toLowerCase();
-
-    const created = reports.filter(
-      (report) =>
-        (userId && report.reporterId === userId) ||
-        (userName && report.reporterName.trim().toLowerCase() === userName)
+    const created = reports.filter((report) =>
+      isReportOwnedByUser(report, user?.id, user?.fullName)
     );
 
     return {
       createdCount: created.length,
-      recoveriesCount: created.filter((item) => item.status === 'resolved')
+      recoveriesCount: created.filter((item) => item.status === 'recovered')
         .length,
     };
   }, [reports, user?.id, user?.fullName]);
@@ -229,7 +225,7 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
           <Card
             variant="outlined"
             onPress={() =>
-              navigation.navigate('MyReports', { initialFilter: 'resolved' })
+              navigation.navigate('MyReports', { initialFilter: 'recovered' })
             }
             accessibilityLabel={`${recoveriesCount} successful recoveries`}
             style={styles.statBox}

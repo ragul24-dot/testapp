@@ -1,8 +1,14 @@
 import { getCategoryMeta } from '../../constants/categories';
 import { getLocalIsoDate } from './reportValidation';
-import { ApproxCoordinates, LostFoundReport, ReportCategory } from './types';
+import { isActiveReportStatus } from './statusWorkflow';
+import {
+  ApproxCoordinates,
+  LostFoundReport,
+  ReportCategory,
+  ReportStatus,
+} from './types';
 
-export type FeedStatusFilter = 'all' | 'lost' | 'found' | 'resolved';
+export type FeedStatusFilter = 'all' | 'lost' | 'found' | ReportStatus;
 export type CategoryFilter = 'all' | ReportCategory;
 export type DateRangeFilter = 'all' | 'today' | '7d' | '30d';
 export type DistanceFilter = 'all' | '1' | '3' | '5';
@@ -184,9 +190,9 @@ export function filterAndMeasureReports(
     const matchesStatus =
       criteria.status === 'all'
         ? true
-        : criteria.status === 'resolved'
-          ? report.status === 'resolved'
-          : report.type === criteria.status && report.status === 'open';
+        : criteria.status === 'lost' || criteria.status === 'found'
+          ? report.type === criteria.status && isActiveReportStatus(report.status)
+          : report.status === criteria.status;
 
     if (!matchesStatus) {
       continue;

@@ -29,8 +29,15 @@ import { findMatchesForReport } from '../features/reports/matchingEngine';
 import { detectSensitiveInfo } from '../features/reports/reportValidation';
 import { useReports } from '../features/reports/ReportsContext';
 import {
+  isActiveReportStatus,
+  isReportOwnedByUser,
+  REPORT_STATUS_META,
+  REPORT_STATUS_OPTIONS,
+} from '../features/reports/statusWorkflow';
+import {
   AbuseReason,
   ContactPreference,
+  ReportStatus,
   SafeStorageStatus,
 } from '../features/reports/types';
 import { RootStackParamList } from '../navigation/types';
@@ -84,7 +91,8 @@ export function ReportDetailScreen({
   const {
     reports,
     getReportById,
-    toggleResolveReport,
+    updateReportStatus,
+    recordReportActivity,
     toggleSaveReport,
     isReportSaved,
     acknowledgeSavedUpdate,
@@ -105,7 +113,7 @@ export function ReportDetailScreen({
   const report = getReportById(reportId);
 
   const reportMatches = useMemo(() => {
-    if (!report || report.status !== 'open') {
+    if (!report || !isActiveReportStatus(report.status)) {
       return [];
     }
     return findMatchesForReport(report, reports).filter((item) => {
@@ -122,6 +130,18 @@ export function ReportDetailScreen({
   const [selectedAbuseReason, setSelectedAbuseReason] =
     useState<AbuseReason>('spam');
 
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<ReportStatus>(
+    report?.status ?? 'open'
+  );
+  const [statusNote, setStatusNote] = useState('');
+
+  useEffect(() => {
+    if (report) {
+      setSelectedStatus(report.status);
+    }
+  }, [report]);
+
   if (!report) {
     return (
       <View style={styles.container}>
@@ -137,7 +157,8 @@ export function ReportDetailScreen({
   }
 
   const categoryMeta = getCategoryMeta(report.category);
-  const isResolved = report.status === 'resolved';
+  const statusMeta = REPORT_STATUS_META[report.status];
+  const isOwner = isReportOwnedByUser(report, user?.id, user?.fullName);
   const isSaved = isReportSaved(report.id);
   const reportTips = tipsByReportId[report.id] ?? [];
   const flaggedReason = flaggedReportIds[report.id];
@@ -208,6 +229,27 @@ export function ReportDetailScreen({
       'Report Flagged',
       'Thank you for helping keep Findora safe. Our community review team will check this post.'
     );
+  };
+
+  const handleSaveStatusUpdate = () => {
+    const cleanNote = statusNote.trim();
+    updateReportStatus(
+      report.id,
+      selectedStatus,
+      user?.fullName ?? 'Report Owner',
+      cleanNote || undefined
+    );
+
+    const nextLabel = REPORT_STATUS_META[selectedStatus].label;
+    pushNotification({
+      category: isSaved ? 'saved_update' : 'status_change',
+      title: `Report marked ${nextLabel}`,
+      body: `"${report.title}" status updated to ${nextLabel}.`,
+      reportId: report.id,
+    });
+
+    setStatusNote('');
+    setIsStatusModalOpen(false);
   };
 
   return (
@@ -368,6 +410,11 @@ export function ReportDetailScreen({
           size="lg"
           onPress={() => {
             const conv = openOrCreateConversationForReport(report);
+            recordReportActivity(
+              report.id,
+              user?.fullName ?? 'Neighbour',
+              'Started a safe in-app conversation'
+            );
             navigation.navigate('ChatThread', { conversationId: conv.id });
           }}
         />
@@ -400,21 +447,41 @@ export function ReportDetailScreen({
           </View>
         </View>
 
-        <Button
-          label={isResolved ? 'Reopen Report' : 'Mark as Reunited'}
-          leftIcon={isResolved ? 'refresh-outline' : 'checkmark-circle-outline'}
-          variant="secondary"
-          onPress={() => {
-            toggleResolveReport(report.id);
-            const nextStatusLabel = isResolved ? 'reopened' : 'marked Reunited';
-            pushNotification({
-              category: isSaved ? 'saved_update' : 'status_change',
-              title: `Report ${nextStatusLabel}`,
-              body: `"${report.title}" in ${report.neighbourhood} was ${nextStatusLabel}.`,
-              reportId: report.id,
-            });
-          }}
-        />
+        <Card variant="outlined" style={styles.workflowCard}>
+          <View style={styles.workflowHeader}>
+            <View style={styles.workflowLeft}>
+              <Text style={[typography.label, styles.workflowTitle]}>
+                Workflow Status: {statusMeta.label}
+              </Text>
+              <Text style={[typography.caption, styles.workflowDesc]}>
+                {statusMeta.description}
+              </Text>
+            </View>
+            <AppIcon
+              name={statusMeta.icon}
+              size="md"
+              color={statusMeta.text}
+            />
+          </View>
+
+          {isOwner ? (
+            <Button
+              label="Update Report Status"
+              leftIcon="swap-horizontal-outline"
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                setSelectedStatus(report.status);
+                setIsStatusModalOpen(true);
+              }}
+            />
+          ) : (
+            <Text style={[typography.caption, styles.ownerOnlyNote]}>
+              Only the report owner ({displayReporter}) can change workflow
+              status.
+            </Text>
+          )}
+        </Card>
 
         <Button
           label={flaggedReason ? 'Abuse Reported' : 'Report Abuse'}
@@ -498,6 +565,155 @@ export function ReportDetailScreen({
           ))}
         </Card>
       ) : null}
+
+      {report.activityHistory.length > 0 ? (
+        <Card variant="outlined" style={styles.historyCard}>
+          <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+            Activity History ({report.activityHistory.length})
+          </Text>
+          {report.activityHistory.map((entry, index) => {
+            const meta = REPORT_STATUS_META[entry.toStatus];
+            return (
+              <View
+                key={entry.id}
+                style={[
+                  styles.historyItem,
+                  index === 0 && styles.historyItemFirst,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.historyDot,
+                    { backgroundColor: meta.text },
+                  ]}
+                />
+                <View style={styles.historyContent}>
+                  <View style={styles.historyHeader}>
+                    <View
+                      style={[
+                        styles.historyStatusPill,
+                        { backgroundColor: meta.bg, borderColor: meta.border },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          typography.caption,
+                          { color: meta.text, fontWeight: '700', fontSize: 10 },
+                        ]}
+                      >
+                        {meta.label.toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={[typography.caption, styles.timeText]}>
+                      {formatRelativeTime(entry.createdAt)}
+                    </Text>
+                  </View>
+                  <Text style={[typography.body, styles.historyNote]}>
+                    {entry.note}
+                  </Text>
+                  <Text style={[typography.caption, styles.historyActor]}>
+                    By {entry.actorName}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </Card>
+      ) : null}
+
+      <Modal
+        visible={isStatusModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIsStatusModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={[typography.sectionTitle, styles.sectionTitle]}>
+                Update Report Status
+              </Text>
+              <Pressable
+                onPress={() => setIsStatusModalOpen(false)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close status modal"
+              >
+                <AppIcon name="close" size="md" color={colors.textPrimary} />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.statusOptionsList}
+            >
+              {REPORT_STATUS_OPTIONS.map((option) => {
+                const active = selectedStatus === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => setSelectedStatus(option.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    style={[
+                      styles.statusOptionCard,
+                      active && {
+                        borderColor: option.border,
+                        backgroundColor: option.bg,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name={option.icon}
+                      size="sm"
+                      color={active ? option.text : colors.textMuted}
+                    />
+                    <View style={styles.statusOptionTextCol}>
+                      <Text
+                        style={[
+                          typography.label,
+                          { color: active ? option.text : colors.textPrimary },
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                      <Text style={[typography.caption, styles.statusOptionDesc]}>
+                        {option.description}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+
+              <FormField
+                label="Activity Note (Optional)"
+                leftIcon="create-outline"
+                value={statusNote}
+                maxLength={140}
+                onChangeText={setStatusNote}
+                placeholder="e.g. Met owner at park kiosk and verified ID"
+              />
+            </ScrollView>
+
+            <View style={styles.modalButtons}>
+              <View style={styles.actionHalf}>
+                <Button
+                  label="Cancel"
+                  variant="outline"
+                  onPress={() => setIsStatusModalOpen(false)}
+                />
+              </View>
+              <View style={styles.actionConfirm}>
+                <Button
+                  label="Save Status"
+                  leftIcon="checkmark-circle-outline"
+                  onPress={handleSaveStatusUpdate}
+                />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={isTipModalOpen}
@@ -766,6 +982,92 @@ const styles = StyleSheet.create({
   },
   primaryActions: {
     gap: spacing.sm,
+  },
+  workflowCard: {
+    gap: spacing.md,
+    padding: spacing.md,
+  },
+  workflowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  workflowLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  workflowTitle: {
+    color: colors.textPrimary,
+  },
+  workflowDesc: {
+    color: colors.textSecondary,
+  },
+  ownerOnlyNote: {
+    color: colors.textMuted,
+  },
+  historyCard: {
+    gap: spacing.md,
+  },
+  historyItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+  },
+  historyItemFirst: {
+    borderTopWidth: 0,
+    paddingTop: 0,
+  },
+  historyDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginTop: 5,
+  },
+  historyContent: {
+    flex: 1,
+    gap: 3,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  historyStatusPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
+  historyNote: {
+    color: colors.textPrimary,
+  },
+  historyActor: {
+    color: colors.textMuted,
+  },
+  statusOptionsList: {
+    gap: spacing.sm,
+    maxHeight: 360,
+  },
+  statusOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+  },
+  statusOptionTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  statusOptionDesc: {
+    color: colors.textSecondary,
   },
   secondaryActionsRow: {
     flexDirection: 'row',

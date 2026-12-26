@@ -27,6 +27,7 @@ import {
   getReferenceCoordsForNeighbourhood,
 } from '../features/reports/feedFilters';
 import { useReports } from '../features/reports/ReportsContext';
+import { REPORT_STATUS_META } from '../features/reports/statusWorkflow';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 import { formatRelativeTime } from '../utils/formatters';
@@ -226,10 +227,8 @@ export function SavedReportsScreen({ navigation }: SavedReportsScreenProps) {
                     />
                     <Text style={[typography.caption, styles.statusUpdateText]}>
                       Status changed to{' '}
-                      {statusUpdate.currentStatus === 'resolved'
-                        ? 'Reunited'
-                        : 'Open'}{' '}
-                      · {formatRelativeTime(statusUpdate.updatedAt)}
+                      {REPORT_STATUS_META[statusUpdate.currentStatus].label} ·{' '}
+                      {formatRelativeTime(statusUpdate.updatedAt)}
                     </Text>
                     <Pressable
                       onPress={() => acknowledgeSavedUpdate(item.report.id)}

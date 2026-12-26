@@ -1,8 +1,9 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ReportStatus } from '../features/reports/types';
 import { colors, radius, spacing, touchTarget, typography } from '../theme';
 
-export type FeedFilter = 'all' | 'lost' | 'found' | 'resolved';
+export type FeedFilter = 'all' | 'lost' | 'found' | ReportStatus;
 
 interface FilterOption {
   id: FeedFilter;
@@ -13,7 +14,11 @@ const FILTER_OPTIONS: FilterOption[] = [
   { id: 'all', label: 'All Reports' },
   { id: 'lost', label: 'Lost' },
   { id: 'found', label: 'Found' },
-  { id: 'resolved', label: 'Reunited' },
+  { id: 'potential_match', label: 'Potential Match' },
+  { id: 'contacted', label: 'Contacted' },
+  { id: 'recovered', label: 'Recovered' },
+  { id: 'closed', label: 'Closed' },
+  { id: 'expired', label: 'Expired' },
 ];
 
 interface FilterChipsProps {

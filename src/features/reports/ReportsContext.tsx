@@ -13,10 +13,12 @@ import {
 } from './locationService';
 import { MatchFeedbackEntry } from './matchingEngine';
 import { INITIAL_REPORTS } from './mockReports';
+import { REPORT_STATUS_META } from './statusWorkflow';
 import {
   AbuseReason,
   CreateReportInput,
   LostFoundReport,
+  ReportActivityEntry,
   ReportStatus,
   ReportTip,
 } from './types';
@@ -45,7 +47,13 @@ interface ReportsContextValue {
   refreshSavedReports: () => Promise<void>;
   retrySavedReports: () => Promise<void>;
   addReport: (input: CreateReportInput) => LostFoundReport;
-  toggleResolveReport: (id: string) => void;
+  updateReportStatus: (
+    id: string,
+    nextStatus: ReportStatus,
+    actorName: string,
+    note?: string
+  ) => void;
+  recordReportActivity: (id: string, actorName: string, note: string) => void;
   toggleSaveReport: (id: string) => void;
   acknowledgeSavedUpdate: (id: string) => void;
   isReportSaved: (id: string) => boolean;
@@ -170,22 +178,37 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const toggleResolveReport = useCallback(
-    (id: string) => {
+  const updateReportStatus = useCallback(
+    (
+      id: string,
+      nextStatus: ReportStatus,
+      actorName: string,
+      note?: string
+    ) => {
       setReports((prev) =>
         prev.map((report) => {
           if (report.id !== id) {
             return report;
           }
-          const nextStatus: ReportStatus =
-            report.status === 'open' ? 'resolved' : 'open';
 
-          if (savedReportIds.includes(id)) {
+          const nowIso = new Date().toISOString();
+          const statusLabel = REPORT_STATUS_META[nextStatus].label;
+          const entry: ReportActivityEntry = {
+            id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            reportId: id,
+            fromStatus: report.status,
+            toStatus: nextStatus,
+            actorName: actorName.trim() || 'Report Owner',
+            note: note?.trim() || `Status updated to ${statusLabel}`,
+            createdAt: nowIso,
+          };
+
+          if (savedReportIds.includes(id) && report.status !== nextStatus) {
             const updateEntry: SavedReportStatusUpdate = {
               reportId: id,
               previousStatus: report.status,
               currentStatus: nextStatus,
-              updatedAt: new Date().toISOString(),
+              updatedAt: nowIso,
             };
             setSavedReportUpdates((prevUpdates) => {
               const nextUpdates = { ...prevUpdates, [id]: updateEntry };
@@ -200,6 +223,7 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
           return {
             ...report,
             status: nextStatus,
+            activityHistory: [entry, ...report.activityHistory],
           };
         })
       );
@@ -207,21 +231,53 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     [savedReportIds]
   );
 
+  const recordReportActivity = useCallback(
+    (id: string, actorName: string, note: string) => {
+      setReports((prev) =>
+        prev.map((report) => {
+          if (report.id !== id) {
+            return report;
+          }
+          const entry: ReportActivityEntry = {
+            id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            reportId: id,
+            toStatus: report.status,
+            actorName: actorName.trim() || 'Neighbour',
+            note: note.trim(),
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...report,
+            activityHistory: [entry, ...report.activityHistory],
+          };
+        })
+      );
+    },
+    []
+  );
+
   const addReportTip = useCallback(
     (reportId: string, senderName: string, message: string) => {
+      const cleanSender = senderName.trim() || 'Neighbour';
+      const cleanMsg = message.trim();
       const tip: ReportTip = {
         id: `tip_${Date.now()}`,
         reportId,
-        senderName: senderName.trim() || 'Neighbour',
-        message: message.trim(),
+        senderName: cleanSender,
+        message: cleanMsg,
         createdAt: new Date().toISOString(),
       };
       setTipsByReportId((prev) => ({
         ...prev,
         [reportId]: [tip, ...(prev[reportId] ?? [])],
       }));
+      recordReportActivity(
+        reportId,
+        cleanSender,
+        `Shared a community tip: "${cleanMsg.slice(0, 60)}${cleanMsg.length > 60 ? '...' : ''}"`
+      );
     },
-    []
+    [recordReportActivity]
   );
 
   const flagReport = useCallback((reportId: string, reason: AbuseReason) => {
@@ -295,6 +351,17 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
             )
           : undefined;
 
+        const nowIso = new Date().toISOString();
+        const reportId = `rep-${Date.now()}`;
+        const createdEntry: ReportActivityEntry = {
+          id: `act_${Date.now()}`,
+          reportId,
+          toStatus: 'open',
+          actorName: input.reporterName || 'Report Owner',
+          note: 'Report published to neighbourhood feed',
+          createdAt: nowIso,
+        };
+
         const newReport: LostFoundReport = {
           ...input,
           locationHint: safeLocationHint || 'Nearby neighbourhood area',
@@ -303,14 +370,16 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
             ...input.privacySettings,
             hideExactAddress,
           },
-          id: `rep-${Date.now()}`,
+          id: reportId,
           status: 'open',
-          reportedAt: new Date().toISOString(),
+          reportedAt: nowIso,
+          activityHistory: [createdEntry],
         };
         setReports((prev) => [newReport, ...prev]);
         return newReport;
       },
-      toggleResolveReport,
+      updateReportStatus,
+      recordReportActivity,
       toggleSaveReport,
       acknowledgeSavedUpdate,
       isReportSaved: (id: string) => savedReportIds.includes(id),
@@ -334,7 +403,8 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
       feedError,
       loadReports,
       loadSavedReports,
-      toggleResolveReport,
+      updateReportStatus,
+      recordReportActivity,
       toggleSaveReport,
       acknowledgeSavedUpdate,
       tipsByReportId,

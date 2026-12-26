@@ -5,11 +5,11 @@ const now = Date.now();
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-export const INITIAL_REPORTS: LostFoundReport[] = [
+const RAW_INITIAL_REPORTS: Omit<LostFoundReport, 'activityHistory'>[] = [
   {
     id: 'rep-1',
     type: 'lost',
-    status: 'open',
+    status: 'potential_match',
     category: 'pets',
     title: 'Golden tabby cat with blue collar',
     description:
@@ -36,7 +36,7 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
   {
     id: 'rep-2',
     type: 'found',
-    status: 'open',
+    status: 'contacted',
     category: 'keys',
     title: 'Set of 3 house keys with brass tag',
     description:
@@ -91,7 +91,7 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
   {
     id: 'rep-4',
     type: 'found',
-    status: 'resolved',
+    status: 'recovered',
     category: 'electronics',
     title: 'White wireless earbuds charging case',
     description:
@@ -260,7 +260,7 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
   {
     id: 'rep-10',
     type: 'lost',
-    status: 'resolved',
+    status: 'recovered',
     category: 'keys',
     title: 'Car key fob with silver carabiner',
     description:
@@ -286,7 +286,7 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
   {
     id: 'rep-11',
     type: 'found',
-    status: 'open',
+    status: 'closed',
     category: 'wallet',
     title: 'Navy canvas cardholder sleeve',
     description:
@@ -315,7 +315,7 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
   {
     id: 'rep-12',
     type: 'lost',
-    status: 'open',
+    status: 'expired',
     category: 'documents',
     title: 'Green spiral sketchbook with charcoal drawings',
     description:
@@ -342,7 +342,7 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
   {
     id: 'rep-13',
     type: 'found',
-    status: 'open',
+    status: 'potential_match',
     category: 'pets',
     title: 'Friendly golden tabby cat spotted near Elm St bakery',
     description:
@@ -398,3 +398,43 @@ export const INITIAL_REPORTS: LostFoundReport[] = [
     },
   },
 ];
+
+export const INITIAL_REPORTS: LostFoundReport[] = RAW_INITIAL_REPORTS.map(
+  (report) => {
+    const baseEntry = {
+      id: `act_${report.id}_created`,
+      reportId: report.id,
+      toStatus: 'open' as const,
+      actorName: report.reporterName,
+      note: 'Report published to neighbourhood feed',
+      createdAt: report.reportedAt,
+    };
+
+    if (report.status === 'open') {
+      return { ...report, activityHistory: [baseEntry] };
+    }
+
+    const followUpEntry = {
+      id: `act_${report.id}_update`,
+      reportId: report.id,
+      fromStatus: 'open' as const,
+      toStatus: report.status,
+      actorName: report.reporterName,
+      note:
+        report.status === 'potential_match'
+          ? 'Possible Lost & Found match flagged for verification'
+          : report.status === 'contacted'
+            ? 'Neighbour contacted regarding item recovery'
+            : report.status === 'recovered'
+              ? 'Marked Recovered after safe handoff'
+              : report.status === 'closed'
+                ? 'Closed by report owner'
+                : 'Marked Expired after inactivity window',
+      createdAt: new Date(
+        new Date(report.reportedAt).getTime() + 20 * 60_000
+      ).toISOString(),
+    };
+
+    return { ...report, activityHistory: [followUpEntry, baseEntry] };
+  }
+);

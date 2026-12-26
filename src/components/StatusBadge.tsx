@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { REPORT_STATUS_META } from '../features/reports/statusWorkflow';
 import { ReportStatus, ReportType } from '../features/reports/types';
 import { colors, radius, spacing, typography } from '../theme';
 import { AppIcon, AppIconName } from './AppIcon';
@@ -10,49 +11,31 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ type, status }: StatusBadgeProps) {
-  const isResolved = status === 'resolved';
+  const typeLabel = type === 'lost' ? 'Lost' : 'Found';
 
-  const config: {
-    label: string;
-    icon: AppIconName;
-    bg: string;
-    border: string;
-    text: string;
-  } = isResolved
-    ? {
-        label: 'Reunited',
-        icon: 'checkmark-circle',
-        bg: colors.resolvedBg,
-        border: colors.resolvedBorder,
-        text: colors.resolvedText,
-      }
-    : type === 'lost'
-      ? {
-          label: 'Lost',
-          icon: 'alert-circle',
-          bg: colors.lostBg,
-          border: colors.lostBorder,
-          text: colors.lostText,
-        }
-      : {
-          label: 'Found',
-          icon: 'sparkles',
-          bg: colors.foundBg,
-          border: colors.foundBorder,
-          text: colors.foundText,
-        };
+  let label: string = typeLabel;
+  let icon: AppIconName = type === 'lost' ? 'alert-circle' : 'sparkles';
+  let bg: string = type === 'lost' ? colors.lostBg : colors.foundBg;
+  let border: string = type === 'lost' ? colors.lostBorder : colors.foundBorder;
+  let text: string = type === 'lost' ? colors.lostText : colors.foundText;
+
+  if (status !== 'open') {
+    const meta = REPORT_STATUS_META[status];
+    label = `${typeLabel} · ${meta.label}`;
+    icon = meta.icon;
+    bg = meta.bg;
+    border = meta.border;
+    text = meta.text;
+  }
 
   return (
     <View
-      accessibilityLabel={`Status: ${config.label}`}
-      style={[
-        styles.badge,
-        { backgroundColor: config.bg, borderColor: config.border },
-      ]}
+      accessibilityLabel={`Status: ${label}`}
+      style={[styles.badge, { backgroundColor: bg, borderColor: border }]}
     >
-      <AppIcon name={config.icon} size="xs" color={config.text} />
-      <Text style={[typography.caption, styles.label, { color: config.text }]}>
-        {config.label}
+      <AppIcon name={icon} size="xs" color={text} />
+      <Text style={[typography.caption, styles.label, { color: text }]}>
+        {label}
       </Text>
     </View>
   );

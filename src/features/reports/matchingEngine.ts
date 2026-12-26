@@ -3,6 +3,7 @@ import {
   calculateDistanceKm,
   NEIGHBOURHOOD_REFERENCE_COORDS,
 } from './feedFilters';
+import { isActiveReportStatus } from './statusWorkflow';
 import { LostFoundReport } from './types';
 
 export type MatchConfidenceTier = 'high' | 'possible' | 'low';
@@ -139,8 +140,8 @@ export function evaluateMatchPair(
   if (
     source.id === candidate.id ||
     source.type === candidate.type ||
-    source.status !== 'open' ||
-    candidate.status !== 'open'
+    !isActiveReportStatus(source.status) ||
+    !isActiveReportStatus(candidate.status)
   ) {
     return null;
   }
@@ -278,10 +279,10 @@ export function findAllMatchSuggestions(
   allReports: LostFoundReport[]
 ): MatchSuggestion[] {
   const lostReports = allReports.filter(
-    (r) => r.type === 'lost' && r.status === 'open'
+    (r) => r.type === 'lost' && isActiveReportStatus(r.status)
   );
   const foundReports = allReports.filter(
-    (r) => r.type === 'found' && r.status === 'open'
+    (r) => r.type === 'found' && isActiveReportStatus(r.status)
   );
 
   const suggestions: MatchSuggestion[] = [];

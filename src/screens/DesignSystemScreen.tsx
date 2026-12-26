@@ -78,7 +78,11 @@ export function DesignSystemScreen() {
       <Card variant="outlined" style={styles.rowWrapCard}>
         <StatusBadge type="lost" status="open" />
         <StatusBadge type="found" status="open" />
-        <StatusBadge type="found" status="resolved" />
+        <StatusBadge type="lost" status="potential_match" />
+        <StatusBadge type="found" status="contacted" />
+        <StatusBadge type="found" status="recovered" />
+        <StatusBadge type="lost" status="closed" />
+        <StatusBadge type="lost" status="expired" />
         <AppIcon name="paw-outline" size="md" color={colors.primary} />
         <AppIcon name="key-outline" size="md" color={colors.primary} />
         <AppIcon name="shield-checkmark-outline" size="md" color={colors.primary} />

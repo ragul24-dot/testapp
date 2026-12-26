@@ -1,6 +1,12 @@
 export type ReportType = 'lost' | 'found';
 
-export type ReportStatus = 'open' | 'resolved';
+export type ReportStatus =
+  | 'open'
+  | 'potential_match'
+  | 'contacted'
+  | 'recovered'
+  | 'closed'
+  | 'expired';
 
 export type ReportCategory =
   | 'pets'
@@ -37,6 +43,16 @@ export interface ReportPrivacySettings {
   allowPublicComments: boolean;
 }
 
+export interface ReportActivityEntry {
+  id: string;
+  reportId: string;
+  fromStatus?: ReportStatus;
+  toStatus: ReportStatus;
+  actorName: string;
+  note: string;
+  createdAt: string;
+}
+
 export interface LostFoundReport {
   id: string;
   type: ReportType;
@@ -61,6 +77,7 @@ export interface LostFoundReport {
   safeStorageStatus?: SafeStorageStatus;
   pickupInstructions?: string;
   privacySettings: ReportPrivacySettings;
+  activityHistory: ReportActivityEntry[];
 }
 
 export interface CreateReportInput {
@@ -103,4 +120,3 @@ export type AbuseReason =
   | 'sensitive_info'
   | 'unsafe_content'
   | 'already_resolved';
-
