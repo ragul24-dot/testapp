@@ -68,7 +68,16 @@ const DATE_LABELS: Record<DateRangeFilter, string> = {
 export function FeedScreen({ navigation }: FeedScreenProps) {
   const { user } = useAuth();
   const { unreadCount: unreadNotificationCount } = useNotifications();
-  const { reports, isLoading, feedError, refreshFeed, retryFeed } = useReports();
+  const {
+    reports,
+    savedReportIds,
+    toggleSaveReport,
+    isReportSaved,
+    isLoading,
+    feedError,
+    refreshFeed,
+    retryFeed,
+  } = useReports();
   const { width } = useWindowDimensions();
 
   const [statusFilter, setStatusFilter] = useState<FeedFilter>('all');
@@ -248,28 +257,50 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
           </Pressable>
         </View>
 
-        <Pressable
-          onPress={() => navigation.navigate('Notifications')}
-          accessibilityRole="button"
-          accessibilityLabel={`Open neighbourhood notifications (${unreadNotificationCount} unread)`}
-          style={({ pressed }) => [
-            styles.notificationButton,
-            pressed && styles.notificationPressed,
-          ]}
-        >
-          <AppIcon
-            name="notifications-outline"
-            size="md"
-            color={colors.textPrimary}
-          />
-          {unreadNotificationCount > 0 ? (
-            <View style={styles.unreadBadge}>
-              <Text style={[typography.caption, styles.unreadBadgeText]}>
-                {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
+        <View style={styles.headerIconsRow}>
+          <Pressable
+            onPress={() => navigation.navigate('SavedReports')}
+            accessibilityRole="button"
+            accessibilityLabel={`Open saved reports (${savedReportIds.length} saved)`}
+            style={({ pressed }) => [
+              styles.notificationButton,
+              pressed && styles.notificationPressed,
+            ]}
+          >
+            <AppIcon
+              name={savedReportIds.length > 0 ? 'bookmark' : 'bookmark-outline'}
+              size="md"
+              color={
+                savedReportIds.length > 0 ? colors.primary : colors.textPrimary
+              }
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => navigation.navigate('Notifications')}
+            accessibilityRole="button"
+            accessibilityLabel={`Open neighbourhood notifications (${unreadNotificationCount} unread)`}
+            style={({ pressed }) => [
+              styles.notificationButton,
+              pressed && styles.notificationPressed,
+            ]}
+          >
+            <AppIcon
+              name="notifications-outline"
+              size="md"
+              color={colors.textPrimary}
+            />
+            {unreadNotificationCount > 0 ? (
+              <View style={styles.unreadBadge}>
+                <Text style={[typography.caption, styles.unreadBadgeText]}>
+                  {unreadNotificationCount > 9
+                    ? '9+'
+                    : unreadNotificationCount}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
       </View>
 
       <View
@@ -572,6 +603,8 @@ export function FeedScreen({ navigation }: FeedScreenProps) {
               <ReportCard
                 report={item.report}
                 distanceKm={item.distanceKm}
+                isSaved={isReportSaved(item.report.id)}
+                onToggleSave={() => toggleSaveReport(item.report.id)}
                 onPress={() =>
                   navigation.navigate('ReportDetail', {
                     reportId: item.report.id,
@@ -685,6 +718,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  headerIconsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
   },
   notificationPressed: {
     backgroundColor: colors.surfaceMuted,

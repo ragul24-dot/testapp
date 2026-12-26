@@ -16,24 +16,39 @@ import {
   AbuseReason,
   CreateReportInput,
   LostFoundReport,
+  ReportStatus,
   ReportTip,
 } from './types';
 
 const SAVED_REPORTS_KEY = 'findora_saved_reports_v1';
+const SAVED_UPDATES_KEY = 'findora_saved_updates_v1';
+
+export interface SavedReportStatusUpdate {
+  reportId: string;
+  previousStatus: ReportStatus;
+  currentStatus: ReportStatus;
+  updatedAt: string;
+}
 
 interface ReportsContextValue {
   reports: LostFoundReport[];
   savedReportIds: string[];
-  tipsByReportId: Record<string, ReportTip[]>;
-  flaggedReportIds: Record<string, AbuseReason>;
+  savedReportUpdates: Record<string, SavedReportStatusUpdate>;
+  savedReportsLoading: boolean;
+  savedReportsError: string | null;
   isLoading: boolean;
   feedError: string | null;
   refreshFeed: () => Promise<void>;
   retryFeed: () => Promise<void>;
+  refreshSavedReports: () => Promise<void>;
+  retrySavedReports: () => Promise<void>;
   addReport: (input: CreateReportInput) => LostFoundReport;
   toggleResolveReport: (id: string) => void;
   toggleSaveReport: (id: string) => void;
+  acknowledgeSavedUpdate: (id: string) => void;
   isReportSaved: (id: string) => boolean;
+  tipsByReportId: Record<string, ReportTip[]>;
+  flaggedReportIds: Record<string, AbuseReason>;
   addReportTip: (reportId: string, senderName: string, message: string) => void;
   flagReport: (reportId: string, reason: AbuseReason) => void;
   getReportById: (id: string) => LostFoundReport | undefined;
@@ -44,6 +59,14 @@ const ReportsContext = createContext<ReportsContextValue | undefined>(undefined)
 export function ReportsProvider({ children }: { children: React.ReactNode }) {
   const [reports, setReports] = useState<LostFoundReport[]>([]);
   const [savedReportIds, setSavedReportIds] = useState<string[]>([]);
+  const [savedReportUpdates, setSavedReportUpdates] = useState<
+    Record<string, SavedReportStatusUpdate>
+  >({});
+  const [savedReportsLoading, setSavedReportsLoading] = useState(true);
+  const [savedReportsError, setSavedReportsError] = useState<string | null>(
+    null
+  );
+
   const [tipsByReportId, setTipsByReportId] = useState<
     Record<string, ReportTip[]>
   >({});
@@ -66,22 +89,45 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const loadSavedReports = useCallback(async () => {
+    setSavedReportsLoading(true);
+    setSavedReportsError(null);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const [rawSaved, rawUpdates] = await Promise.all([
+        AsyncStorage.getItem(SAVED_REPORTS_KEY),
+        AsyncStorage.getItem(SAVED_UPDATES_KEY),
+      ]);
+
+      if (rawSaved) {
+        const parsed = JSON.parse(rawSaved) as string[];
+        if (Array.isArray(parsed)) {
+          setSavedReportIds(parsed);
+        }
+      }
+
+      if (rawUpdates) {
+        const parsedUpdates = JSON.parse(rawUpdates) as Record<
+          string,
+          SavedReportStatusUpdate
+        >;
+        if (parsedUpdates && typeof parsedUpdates === 'object') {
+          setSavedReportUpdates(parsedUpdates);
+        }
+      }
+    } catch {
+      setSavedReportsError(
+        'Could not load your saved reports. Please try again.'
+      );
+    } finally {
+      setSavedReportsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadReports();
-    (async () => {
-      try {
-        const rawSaved = await AsyncStorage.getItem(SAVED_REPORTS_KEY);
-        if (rawSaved) {
-          const parsed = JSON.parse(rawSaved) as string[];
-          if (Array.isArray(parsed)) {
-            setSavedReportIds(parsed);
-          }
-        }
-      } catch {
-        // Ignore non-fatal saved-list read error
-      }
-    })();
-  }, [loadReports]);
+    void loadSavedReports();
+  }, [loadReports, loadSavedReports]);
 
   const toggleSaveReport = useCallback((id: string) => {
     setSavedReportIds((prev) => {
@@ -91,6 +137,55 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
+
+  const acknowledgeSavedUpdate = useCallback((id: string) => {
+    setSavedReportUpdates((prev) => {
+      if (!prev[id]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[id];
+      void AsyncStorage.setItem(SAVED_UPDATES_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const toggleResolveReport = useCallback(
+    (id: string) => {
+      setReports((prev) =>
+        prev.map((report) => {
+          if (report.id !== id) {
+            return report;
+          }
+          const nextStatus: ReportStatus =
+            report.status === 'open' ? 'resolved' : 'open';
+
+          if (savedReportIds.includes(id)) {
+            const updateEntry: SavedReportStatusUpdate = {
+              reportId: id,
+              previousStatus: report.status,
+              currentStatus: nextStatus,
+              updatedAt: new Date().toISOString(),
+            };
+            setSavedReportUpdates((prevUpdates) => {
+              const nextUpdates = { ...prevUpdates, [id]: updateEntry };
+              void AsyncStorage.setItem(
+                SAVED_UPDATES_KEY,
+                JSON.stringify(nextUpdates)
+              );
+              return nextUpdates;
+            });
+          }
+
+          return {
+            ...report,
+            status: nextStatus,
+          };
+        })
+      );
+    },
+    [savedReportIds]
+  );
 
   const addReportTip = useCallback(
     (reportId: string, senderName: string, message: string) => {
@@ -120,12 +215,15 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       reports,
       savedReportIds,
-      tipsByReportId,
-      flaggedReportIds,
+      savedReportUpdates,
+      savedReportsLoading,
+      savedReportsError,
       isLoading,
       feedError,
       refreshFeed: loadReports,
       retryFeed: loadReports,
+      refreshSavedReports: loadSavedReports,
+      retrySavedReports: loadSavedReports,
       addReport: (input: CreateReportInput) => {
         const hideExactAddress = input.privacySettings?.hideExactAddress ?? true;
         const safeLocationHint = sanitizePublicLocationHint(
@@ -155,20 +253,12 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
         setReports((prev) => [newReport, ...prev]);
         return newReport;
       },
-      toggleResolveReport: (id: string) => {
-        setReports((prev) =>
-          prev.map((report) =>
-            report.id === id
-              ? {
-                  ...report,
-                  status: report.status === 'open' ? 'resolved' : 'open',
-                }
-              : report
-          )
-        );
-      },
+      toggleResolveReport,
       toggleSaveReport,
+      acknowledgeSavedUpdate,
       isReportSaved: (id: string) => savedReportIds.includes(id),
+      tipsByReportId,
+      flaggedReportIds,
       addReportTip,
       flagReport,
       getReportById: (id: string) => reports.find((report) => report.id === id),
@@ -176,12 +266,18 @@ export function ReportsProvider({ children }: { children: React.ReactNode }) {
     [
       reports,
       savedReportIds,
-      tipsByReportId,
-      flaggedReportIds,
+      savedReportUpdates,
+      savedReportsLoading,
+      savedReportsError,
       isLoading,
       feedError,
       loadReports,
+      loadSavedReports,
+      toggleResolveReport,
       toggleSaveReport,
+      acknowledgeSavedUpdate,
+      tipsByReportId,
+      flaggedReportIds,
       addReportTip,
       flagReport,
     ]

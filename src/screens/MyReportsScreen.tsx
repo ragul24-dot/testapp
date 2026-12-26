@@ -25,7 +25,7 @@ export function MyReportsScreen({
   navigation,
 }: MyReportsScreenProps) {
   const { user } = useAuth();
-  const { reports } = useReports();
+  const { reports, isReportSaved, toggleSaveReport } = useReports();
   const [filter, setFilter] = useState<MyReportFilter>(
     route.params?.initialFilter ?? 'all'
   );
@@ -87,6 +87,8 @@ export function MyReportsScreen({
         renderItem={({ item }) => (
           <ReportCard
             report={item}
+            isSaved={isReportSaved(item.id)}
+            onToggleSave={() => toggleSaveReport(item.id)}
             onPress={() =>
               navigation.navigate('ReportDetail', { reportId: item.id })
             }

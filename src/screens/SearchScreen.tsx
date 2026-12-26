@@ -52,7 +52,7 @@ const SUGGESTED_QUERIES = ['keys', 'Oakwood Park', 'today', 'wallet', 'pets'];
 
 export function SearchScreen({ navigation }: SearchScreenProps) {
   const { user } = useAuth();
-  const { reports } = useReports();
+  const { reports, isReportSaved, toggleSaveReport } = useReports();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<FeedFilter>('all');
@@ -319,6 +319,8 @@ export function SearchScreen({ navigation }: SearchScreenProps) {
             <ReportCard
               report={item.report}
               distanceKm={item.distanceKm}
+              isSaved={isReportSaved(item.report.id)}
+              onToggleSave={() => toggleSaveReport(item.report.id)}
               onPress={() => {
                 if (searchQuery.trim().length >= 2) {
                   void commitSearchTerm(searchQuery);

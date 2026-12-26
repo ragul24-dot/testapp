@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getCategoryMeta } from '../constants/categories';
 import { formatDistanceLabel } from '../features/reports/feedFilters';
 import { LostFoundReport } from '../features/reports/types';
@@ -12,10 +12,18 @@ import { StatusBadge } from './StatusBadge';
 interface ReportCardProps {
   report: LostFoundReport;
   distanceKm?: number;
+  isSaved?: boolean;
+  onToggleSave?: () => void;
   onPress: () => void;
 }
 
-export function ReportCard({ report, distanceKm, onPress }: ReportCardProps) {
+export function ReportCard({
+  report,
+  distanceKm,
+  isSaved = false,
+  onToggleSave,
+  onPress,
+}: ReportCardProps) {
   const categoryMeta = getCategoryMeta(report.category);
   const distanceLabel = formatDistanceLabel(distanceKm);
   const coverImage = report.imageUris[0];
@@ -46,6 +54,23 @@ export function ReportCard({ report, distanceKm, onPress }: ReportCardProps) {
           <Text style={[typography.caption, styles.timeText]}>
             {formatRelativeTime(report.reportedAt)}
           </Text>
+          {onToggleSave ? (
+            <Pressable
+              onPress={onToggleSave}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isSaved ? 'Remove from saved reports' : 'Save report'
+              }
+              style={styles.bookmarkBtn}
+            >
+              <AppIcon
+                name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                size="sm"
+                color={isSaved ? colors.primary : colors.textMuted}
+              />
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -135,6 +160,9 @@ const styles = StyleSheet.create({
   },
   timeText: {
     color: colors.textMuted,
+  },
+  bookmarkBtn: {
+    padding: 2,
   },
   mainRow: {
     flexDirection: 'row',

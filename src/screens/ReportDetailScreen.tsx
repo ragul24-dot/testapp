@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -84,11 +84,16 @@ export function ReportDetailScreen({
     toggleResolveReport,
     toggleSaveReport,
     isReportSaved,
+    acknowledgeSavedUpdate,
     tipsByReportId,
     addReportTip,
     flaggedReportIds,
     flagReport,
   } = useReports();
+
+  useEffect(() => {
+    acknowledgeSavedUpdate(reportId);
+  }, [reportId, acknowledgeSavedUpdate]);
 
   const report = getReportById(reportId);
 
